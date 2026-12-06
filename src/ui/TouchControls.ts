@@ -35,12 +35,12 @@ export class TouchControls {
 
   constructor(private scene: Phaser.Scene) {
     this.buttons = [
-      { bit: Btn.LP, x: 975, y: 545, r: 52, label: 'P', sub: 'אגרוף קל', color: 0x3fa7ff, pressed: false },
-      { bit: Btn.HP, x: 1100, y: 505, r: 52, label: 'P', sub: 'אגרוף חזק', color: 0xff5a4f, pressed: false },
-      { bit: Btn.LK, x: 1005, y: 660, r: 52, label: 'K', sub: 'בעיטה קלה', color: 0x3fa7ff, pressed: false },
-      { bit: Btn.HK, x: 1130, y: 620, r: 52, label: 'K', sub: 'בעיטה חזקה', color: 0xff5a4f, pressed: false },
-      { bit: Btn.SP, x: 1045, y: 400, r: 40, label: 'מיוחד', sub: '', color: 0xffc23f, pressed: false, disabled: true },
-      { bit: Btn.SU, x: 1180, y: 380, r: 40, label: 'סופר', sub: '', color: 0xc070ff, pressed: false, disabled: true },
+      { bit: Btn.LP, x: 975, y: 495, r: 52, label: 'P', sub: 'אגרוף קל', color: 0x3fa7ff, pressed: false },
+      { bit: Btn.HP, x: 1100, y: 455, r: 52, label: 'P', sub: 'אגרוף חזק', color: 0xff5a4f, pressed: false },
+      { bit: Btn.LK, x: 1005, y: 610, r: 52, label: 'K', sub: 'בעיטה קלה', color: 0x3fa7ff, pressed: false },
+      { bit: Btn.HK, x: 1130, y: 570, r: 52, label: 'K', sub: 'בעיטה חזקה', color: 0xff5a4f, pressed: false },
+      { bit: Btn.SP, x: 1045, y: 350, r: 40, label: 'מיוחד', sub: '', color: 0xffc23f, pressed: false, disabled: true },
+      { bit: Btn.SU, x: 1180, y: 330, r: 40, label: 'סופר', sub: '', color: 0xc070ff, pressed: false, disabled: true },
     ];
     this.g = scene.add.graphics().setDepth(50);
     for (const b of this.buttons) {
