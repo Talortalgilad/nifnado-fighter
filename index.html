@@ -17,11 +17,20 @@
       #rotate .phone { width: 60px; height: 100px; border: 5px solid #ffd23a; border-radius: 12px; animation: turn 1.6s ease-in-out infinite; }
       @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
       @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+      #play-anyway { margin-top: 8px; font: bold 22px Arial, sans-serif; padding: 14px 28px; border-radius: 12px; border: 3px solid #ffd23a; background: #5a3a9a; color: #fff; }
+      #rotate .hint { font-size: 15px; opacity: 0.7; font-weight: normal; max-width: 280px; }
+      body.rotated #game { inset: auto; top: 0; left: 0; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+      canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
     </style>
   </head>
   <body>
     <div id="game"></div>
-    <div id="rotate" dir="rtl"><div class="phone"></div>סובבו את הטלפון לרוחב</div>
+    <div id="rotate" dir="rtl">
+      <div class="phone"></div>
+      סובבו את הטלפון לרוחב
+      <div class="hint">נעילת סיבוב מופעלת? אפשר לשחק גם ככה</div>
+      <button id="play-anyway" type="button">שחק בכל זאת</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

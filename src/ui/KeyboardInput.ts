@@ -58,6 +58,8 @@ export function saveKeyMaps(maps: [KeyMap, KeyMap]): void {
 /** Reads both players' keys and turns them into input bits. */
 export class KeyboardInput {
   private keys: { bit: number; key: Phaser.Input.Keyboard.Key }[][] = [[], []];
+  /** presses since the last poll: a tap shorter than one frame still counts */
+  private latched = [0, 0];
 
   constructor(scene: Phaser.Scene) {
     const kb = scene.input.keyboard;
@@ -68,14 +70,18 @@ export class KeyboardInput {
         for (const name of map[a]) {
           const code = Phaser.Input.Keyboard.KeyCodes[name as keyof typeof Phaser.Input.Keyboard.KeyCodes];
           if (code === undefined) continue;
-          this.keys[p].push({ bit: BIT[a], key: kb.addKey(code, true) });
+          const key = kb.addKey(code, true);
+          const bit = BIT[a];
+          key.on('down', () => (this.latched[p] |= bit));
+          this.keys[p].push({ bit, key });
         }
       }
     });
   }
 
   bits(player: 0 | 1): number {
-    let b = 0;
+    let b = this.latched[player];
+    this.latched[player] = 0;
     for (const k of this.keys[player]) if (k.key.isDown) b |= k.bit;
     // opposite directions cancel (SOCD: neutral)
     if ((b & Btn.LEFT) && (b & Btn.RIGHT)) b &= ~(Btn.LEFT | Btn.RIGHT);

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DummyController } from '../ai/DummyController';
 import { SparringBot } from '../ai/SparringBot';
-import { FLOOR_Y, H, RES, W } from '../core/display';
+import { FIGHT_ZOOM, FLOOR_Y, H, RES, W } from '../core/display';
 import { FixedStep } from '../core/loop';
 import { CHARS, FIGHT } from '../fight/config';
 import { drawBoxes, drawFighter, Effects } from '../fight/render';
@@ -32,10 +32,8 @@ export class FightScene extends Phaser.Scene {
   private gFx!: Phaser.GameObjects.Graphics;
   private gBoxes!: Phaser.GameObjects.Graphics;
   private effects = new Effects();
-  private camZoom = 1;
   private camX = FIGHT.stage.width / 2;
   private camY = H / 2;
-  private koZoom = 0;
 
   constructor() {
     super('fight');
@@ -148,7 +146,6 @@ export class FightScene extends Phaser.Scene {
         this.effects.block(ev.x, FLOOR_Y + ev.y, 'heavy');
         break;
       case 'ko':
-        this.koZoom = 0.18;
         this.cameras.main.shake(300, 0.01);
         if (this.hud?.touch?.visible && navigator.vibrate) navigator.vibrate([60, 40, 120]);
         break;
@@ -158,24 +155,20 @@ export class FightScene extends Phaser.Scene {
 
   private updateCamera(lerp: number): void {
     const [a, b] = this.sim.f;
-    const dist = Math.abs(a.x - b.x);
     // zoom in a little when the fighters are close
-    const targetZoom = Phaser.Math.Clamp(1.32 - (dist - 200) * 0.0004, 1.1, 1.3) + this.koZoom;
-    this.camZoom += (targetZoom - this.camZoom) * lerp * 0.6;
-    const visW = W / this.camZoom;
-    const visH = H / this.camZoom;
+    const visW = W / FIGHT_ZOOM;
+    const visH = H / FIGHT_ZOOM;
     const midX = (a.x + b.x) / 2;
     this.camX += (Phaser.Math.Clamp(midX, visW / 2, FIGHT.stage.width - visW / 2) - this.camX) * lerp;
     const air = Math.min(a.y, b.y, 0);
     const targetY = FLOOR_Y + 85 - visH * 0.5 + air * 0.3;
     this.camY += (targetY - this.camY) * lerp;
     const cam = this.cameras.main;
-    cam.setZoom(RES * this.camZoom);
+    cam.setZoom(RES * FIGHT_ZOOM);
     cam.centerOn(this.camX, this.camY);
   }
 
   private render(steps: number): void {
-    if (this.koZoom > 0 && this.sim.phase !== 'ko') this.koZoom = Math.max(0, this.koZoom - 0.004 * steps);
     this.updateCamera(steps > 0 ? 0.18 : 0);
     const g = this.gFighters;
     g.clear();

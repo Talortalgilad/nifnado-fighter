@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { FONT, H, RES, W } from '../core/display';
+import { H, RES, W } from '../core/display';
+import { PixelText, ptext } from '../ui/PixelText';
 import { CHARS } from '../fight/config';
 import type { FightMode } from './FightScene';
 
@@ -10,7 +11,7 @@ export class MenuScene extends Phaser.Scene {
   private p2 = 1;
   private sel = 0;
   private items: { bg: Phaser.GameObjects.Rectangle; mode: FightMode }[] = [];
-  private pick: Phaser.GameObjects.Text[] = [];
+  private pick: PixelText[] = [];
 
   constructor() {
     super('menu');
@@ -24,17 +25,14 @@ export class MenuScene extends Phaser.Scene {
     g.fillGradientStyle(0x1a0f38, 0x1a0f38, 0x5a1f3c, 0x5a1f3c, 1).fillRect(0, 0, W, H);
     for (let i = 0; i < 18; i++) g.fillStyle(0xffffff, 0.04).fillRect(0, i * 40, W, 2);
 
-    const title = this.add
-      .text(W / 2, 120, 'NIFNADO FIGHTER', { fontFamily: FONT, fontSize: '92px', color: '#ffd23a', stroke: '#7a1e00', strokeThickness: 14 })
-      .setOrigin(0.5);
-    this.add.text(W / 2, 200, 'ניפנדו פייטר', { fontFamily: FONT, fontSize: '46px', color: '#ffffff', stroke: '#000', strokeThickness: 8, rtl: true }).setOrigin(0.5);
-    this.tweens.add({ targets: title, scale: 1.04, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
-    this.add.text(W / 2, 250, 'שלב 1 · מנוע הקרב (מלבנים במקום גרפיקה)', { fontFamily: FONT, fontSize: '20px', color: '#c9b8ff', rtl: true }).setOrigin(0.5);
+    const title = ptext(this, W / 2, 120, 'NIFNADO FIGHTER', { size: 88, color: '#ffd23a', stroke: '#7a1e00', strokePx: 3, font: "'Arial Black', 'Arial', sans-serif" }).setOrigin(0.5);
+    ptext(this, W / 2, 200, 'ניפנדו פייטר', { size: 50, strokePx: 2 }).setOrigin(0.5);
+    this.tweens.add({ targets: title, y: 114, yoyo: true, repeat: -1, duration: 900, ease: 'Stepped', easeParams: [4] });
+    ptext(this, W / 2, 252, 'שלב 1 · מנוע הקרב', { size: 22, color: '#c9b8ff', strokePx: 0 }).setOrigin(0.5);
 
     // fighter pick (stage 3 brings the real select screen)
     const mk = (i: 0 | 1, x: number) => {
-      const t = this.add
-        .text(x, 320, '', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', backgroundColor: '#00000066', padding: { x: 16, y: 8 }, rtl: true })
+      const t = ptext(this, x, 320, ' ', { size: 28, background: '#00000088', padding: 4, strokePx: 0 })
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });
       t.on('pointerdown', () => this.swap(i));
@@ -42,8 +40,8 @@ export class MenuScene extends Phaser.Scene {
     };
     mk(0, W / 2 - 230);
     mk(1, W / 2 + 230);
-    this.add.text(W / 2, 320, 'VS', { fontFamily: FONT, fontSize: '40px', color: '#ff5a4f', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
-    this.add.text(W / 2, 362, 'לחצו על שם כדי להחליף לוחם', { fontFamily: FONT, fontSize: '16px', color: '#ffffffaa', rtl: true }).setOrigin(0.5);
+    ptext(this, W / 2, 320, 'VS', { size: 44, color: '#ff5a4f', strokePx: 2 }).setOrigin(0.5);
+    ptext(this, W / 2, 366, 'לחצו על שם כדי להחליף לוחם', { size: 20, color: '#ffffffaa', strokePx: 0 }).setOrigin(0.5);
     this.refreshPick();
 
     const entries: { label: string; mode: FightMode }[] = [
@@ -54,20 +52,14 @@ export class MenuScene extends Phaser.Scene {
     entries.forEach((e, i) => {
       const y = 430 + i * 72;
       const bg = this.add.rectangle(W / 2, y, 420, 58, 0x2a1d4a, 0.9).setStrokeStyle(3, 0xffd23a, 0.8).setInteractive({ useHandCursor: true });
-      this.add.text(W / 2, y, e.label, { fontFamily: FONT, fontSize: '30px', color: '#ffffff', rtl: true }).setOrigin(0.5);
+      ptext(this, W / 2, y, e.label, { size: 32 }).setOrigin(0.5);
       bg.on('pointerover', () => this.select(i));
       bg.on('pointerdown', () => this.go(e.mode));
       this.items.push({ bg, mode: e.mode });
     });
     this.select(0);
 
-    this.add
-      .text(
-        W / 2,
-        H - 34,
-        'שחקן 1: WASD · אגרוף U/I · בעיטה J/K      שחקן 2: חצים · Num4/Num5 · Num1/Num2      Esc: תפריט',
-        { fontFamily: FONT, fontSize: '16px', color: '#ffffffaa', rtl: true },
-      )
+    ptext(this, W / 2, H - 30, 'שחקן 1: WASD · אגרוף U/I · בעיטה J/K      שחקן 2: חצים · Num4/Num5 · Num1/Num2      Esc: תפריט', { size: 20, color: '#ffffffaa', strokePx: 0 })
       .setOrigin(0.5);
 
     const kb = this.input.keyboard;

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Btn } from '../core/input';
-import { FONT, H, RES, W } from '../core/display';
+import { H, RES, W } from '../core/display';
+import { PixelText, ptext } from './PixelText';
 
 interface TouchButton {
   bit: number;
@@ -31,25 +32,22 @@ export class TouchControls {
   private roles = new Map<number, 'stick' | 'buttons' | 'ignore'>();
   readonly buttons: TouchButton[];
   private g: Phaser.GameObjects.Graphics;
-  private labels: Phaser.GameObjects.Text[] = [];
+  private labels: PixelText[] = [];
 
   constructor(private scene: Phaser.Scene) {
     this.buttons = [
-      { bit: Btn.LP, x: 975, y: 495, r: 52, label: 'P', sub: 'אגרוף קל', color: 0x3fa7ff, pressed: false },
-      { bit: Btn.HP, x: 1100, y: 455, r: 52, label: 'P', sub: 'אגרוף חזק', color: 0xff5a4f, pressed: false },
-      { bit: Btn.LK, x: 1005, y: 610, r: 52, label: 'K', sub: 'בעיטה קלה', color: 0x3fa7ff, pressed: false },
-      { bit: Btn.HK, x: 1130, y: 570, r: 52, label: 'K', sub: 'בעיטה חזקה', color: 0xff5a4f, pressed: false },
+      { bit: Btn.LP, x: 975, y: 495, r: 52, label: 'P', sub: 'קל', color: 0x3fa7ff, pressed: false },
+      { bit: Btn.HP, x: 1100, y: 455, r: 52, label: 'P', sub: 'חזק', color: 0xff5a4f, pressed: false },
+      { bit: Btn.LK, x: 1005, y: 610, r: 52, label: 'K', sub: 'קלה', color: 0x3fa7ff, pressed: false },
+      { bit: Btn.HK, x: 1130, y: 570, r: 52, label: 'K', sub: 'חזקה', color: 0xff5a4f, pressed: false },
       { bit: Btn.SP, x: 1045, y: 350, r: 40, label: 'מיוחד', sub: '', color: 0xffc23f, pressed: false, disabled: true },
       { bit: Btn.SU, x: 1180, y: 330, r: 40, label: 'סופר', sub: '', color: 0xc070ff, pressed: false, disabled: true },
     ];
     this.g = scene.add.graphics().setDepth(50);
     for (const b of this.buttons) {
-      const t = scene.add
-        .text(b.x, b.y - (b.sub ? 8 : 0), b.label, { fontFamily: FONT, fontSize: b.sub ? '34px' : '18px', color: '#ffffff', rtl: !b.sub })
-        .setOrigin(0.5)
-        .setDepth(51);
+      const t = ptext(scene, b.x, b.y - (b.sub ? 9 : 0), b.label, { size: b.sub ? 36 : 22, strokePx: 1 }).setOrigin(0.5).setDepth(51);
       this.labels.push(t);
-      if (b.sub) this.labels.push(scene.add.text(b.x, b.y + 24, b.sub, { fontFamily: FONT, fontSize: '13px', color: '#ffffffcc', rtl: true }).setOrigin(0.5).setDepth(51));
+      if (b.sub) this.labels.push(ptext(scene, b.x, b.y + 25, b.sub, { size: 20, color: '#ffffffdd', strokePx: 1 }).setOrigin(0.5).setDepth(51));
     }
     const touchDevice = scene.sys.game.device.input.touch || navigator.maxTouchPoints > 0;
     this.setVisible(touchDevice);

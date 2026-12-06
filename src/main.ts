@@ -3,6 +3,8 @@ import { H, RES, W } from './core/display';
 import { FightScene } from './scenes/FightScene';
 import { HudScene } from './scenes/HudScene';
 import { MenuScene } from './scenes/MenuScene';
+import { BootScene } from './scenes/BootScene';
+import { setupOrientation } from './core/orientation';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -10,11 +12,13 @@ const game = new Phaser.Game({
   backgroundColor: '#000000',
   width: W * RES,
   height: H * RES,
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: 'game' },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, fullscreenTarget: document.body },
   input: { activePointers: 5 },
-  render: { antialias: true, powerPreference: 'high-performance' },
+  pixelArt: true,
+  roundPixels: true,
+  render: { antialias: false, pixelArt: true, roundPixels: true, powerPreference: 'high-performance' },
   fps: { target: 60, smoothStep: false },
-  scene: [MenuScene, FightScene, HudScene],
+  scene: [BootScene, MenuScene, FightScene, HudScene],
 });
 
 declare global {
@@ -23,3 +27,4 @@ declare global {
   }
 }
 window.__game = game;
+setupOrientation(game);

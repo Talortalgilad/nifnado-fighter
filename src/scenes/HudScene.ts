@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import { DUMMY_MODES } from '../ai/DummyController';
-import { FONT, H, RES, W } from '../core/display';
+import { H, RES, W } from '../core/display';
+
+const BASE = 1 / RES; // PixelText display scale
 import { FIGHT } from '../fight/config';
 import type { FightEvent } from '../fight/sim';
 import { TouchControls } from '../ui/TouchControls';
+import { PixelText, ptext } from '../ui/PixelText';
 import type { FightScene } from './FightScene';
 
 const BAR_W = 500;
@@ -21,7 +24,7 @@ const ANNOUNCE: Record<string, string> = {
 
 interface TButton {
   bg: Phaser.GameObjects.Rectangle;
-  text: Phaser.GameObjects.Text;
+  text: PixelText;
 }
 
 /**
@@ -34,13 +37,13 @@ export class HudScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private trail = [0, 0];
   private trailDelay = [0, 0];
-  private timerText!: Phaser.GameObjects.Text;
-  private names: Phaser.GameObjects.Text[] = [];
-  private comboText: Phaser.GameObjects.Text[] = [];
+  private timerText!: PixelText;
+  private names: PixelText[] = [];
+  private comboText: PixelText[] = [];
   private comboTimer = [0, 0];
-  private announce!: Phaser.GameObjects.Text;
+  private announce!: PixelText;
   private flash!: Phaser.GameObjects.Rectangle;
-  private info?: Phaser.GameObjects.Text;
+  private info?: PixelText;
   private tButtons: Record<string, TButton> = {};
   private endPanel?: Phaser.GameObjects.Container;
   private frame = 0;
@@ -64,23 +67,19 @@ export class HudScene extends Phaser.Scene {
     this.trail = sim.f.map((f) => f.health);
     this.g = this.add.graphics();
 
-    this.timerText = this.add.text(W / 2, BAR_Y + 15, '99', { fontFamily: FONT, fontSize: '46px', color: '#ffe066', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    this.timerText = ptext(this, W / 2, BAR_Y + 16, '99', { size: 48, color: '#ffe066', strokePx: 1 }).setOrigin(0.5);
     sim.f.forEach((f, i) => {
       const x = i === 0 ? MARGIN : W - MARGIN;
       this.names.push(
-        this.add
-          .text(x, BAR_Y + BAR_H + 8, `${f.data.nameHe} · ${f.data.name}`, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', stroke: '#000', strokeThickness: 4, rtl: false })
-          .setOrigin(i === 0 ? 0 : 1, 0),
+        ptext(this, x, BAR_Y + BAR_H + 8, `${f.data.name} · ${f.data.nameHe}`, { size: 24, align: i === 0 ? 'left' : 'right' }).setOrigin(i === 0 ? 0 : 1, 0),
       );
       this.comboText.push(
-        this.add
-          .text(i === 0 ? 60 : W - 60, 250, '', { fontFamily: FONT, fontSize: '44px', color: '#ffcf3a', stroke: '#5a1a00', strokeThickness: 8, align: i === 0 ? 'left' : 'right' })
+        ptext(this, i === 0 ? 60 : W - 60, 250, ' ', { size: 44, color: '#ffcf3a', stroke: '#5a1a00', strokePx: 2, align: i === 0 ? 'left' : 'right' })
           .setOrigin(i === 0 ? 0 : 1, 0.5)
           .setAlpha(0),
       );
     });
-    this.announce = this.add
-      .text(W / 2, H * 0.4, '', { fontFamily: FONT, fontSize: '96px', color: '#fff4c2', stroke: '#7a1e00', strokeThickness: 12, rtl: true })
+    this.announce = ptext(this, W / 2, H * 0.4, ' ', { size: 96, color: '#fff4c2', stroke: '#7a1e00', strokePx: 2 })
       .setOrigin(0.5)
       .setAlpha(0)
       .setDepth(40);
@@ -105,8 +104,8 @@ export class HudScene extends Phaser.Scene {
           const t = this.comboText[ev.attacker];
           const victim = this.fight.sim.f[1 - ev.attacker];
           t.setText(`${ev.combo} HITS!\n${victim.comboDamage}`);
-          t.setAlpha(1).setScale(1.25);
-          this.tweens.add({ targets: t, scale: 1, duration: 120, ease: 'Back.Out' });
+          t.setAlpha(1).setScale(BASE * 1.25);
+          this.tweens.add({ targets: t, scale: BASE, duration: 120, ease: 'Back.Out' });
           this.comboTimer[ev.attacker] = 70;
         }
         break;
@@ -123,8 +122,8 @@ export class HudScene extends Phaser.Scene {
   private showAnnounce(text: string, big: boolean): void {
     const a = this.announce;
     this.tweens.killTweensOf(a);
-    a.setText(text).setAlpha(1).setScale(big ? 2.2 : 1.6);
-    this.tweens.add({ targets: a, scale: 1, duration: 220, ease: 'Back.Out' });
+    a.setText(text).setAlpha(1).setScale(BASE * (big ? 2 : 1.5));
+    this.tweens.add({ targets: a, scale: BASE, duration: 220, ease: 'Back.Out' });
     this.tweens.add({ targets: a, alpha: 0, delay: big ? 900 : 1000, duration: 250 });
   }
 
@@ -205,7 +204,7 @@ export class HudScene extends Phaser.Scene {
 
   private button(x: number, y: number, w: number, label: string, onTap: () => void, color = 0x222233, h = 40): TButton {
     const bg = this.add.rectangle(x, y, w, h, color, 0.8).setStrokeStyle(2, 0xffffff, 0.6).setInteractive({ useHandCursor: true }).setDepth(45);
-    const text = this.add.text(x, y, label, { fontFamily: FONT, fontSize: '17px', color: '#ffffff', rtl: true }).setOrigin(0.5).setDepth(46);
+    const text = ptext(this, x, y, label || ' ', { size: 20, strokePx: 0, shadow: '#000000aa' }).setOrigin(0.5).setDepth(46);
     bg.on('pointerdown', () => {
       bg.setFillStyle(0x555577, 0.9);
       onTap();
@@ -225,8 +224,7 @@ export class HudScene extends Phaser.Scene {
     this.tButtons.dummy = this.button(W / 2 - 210, y, 190, '', () => this.fight.cycleDummy());
     this.tButtons.meter = this.button(W / 2 + 210, y, 190, '', () => this.fight.toggleMeter());
     this.tButtons.reset = this.button(W / 2 + 400, y, 150, 'איפוס (R)', () => this.fight.sim.resetTraining());
-    this.info = this.add
-      .text(MARGIN, 165, '', { fontFamily: 'monospace', fontSize: '18px', color: '#e8f6ff', backgroundColor: '#00000088', padding: { x: 10, y: 8 }, lineSpacing: 4 })
+    this.info = ptext(this, MARGIN, 165, ' ', { size: 20, color: '#e8f6ff', align: 'left', font: "'Courier New', monospace", strokePx: 0, shadow: null, background: '#000000aa', padding: 4 }).setOrigin(0, 0)
       .setDepth(44);
   }
 
@@ -255,14 +253,14 @@ export class HudScene extends Phaser.Scene {
     c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.55));
     const title = winner === -1 ? 'תיקו!' : `${sim.f[winner].data.nameHe} ניצח!`;
     const sub = winner === -1 ? '' : `"${sim.f[winner].data.nickname}"`;
-    c.add(this.add.text(0, -110, title, { fontFamily: FONT, fontSize: '84px', color: '#ffe066', stroke: '#7a1e00', strokeThickness: 12, rtl: true }).setOrigin(0.5));
-    c.add(this.add.text(0, -30, sub, { fontFamily: FONT, fontSize: '32px', color: '#ffffff', rtl: true }).setOrigin(0.5));
+    c.add(ptext(this, 0, -110, title, { size: 84, color: '#ffe066', stroke: '#7a1e00', strokePx: 2 }).setOrigin(0.5));
+    c.add(ptext(this, 0, -30, sub || ' ', { size: 32 }).setOrigin(0.5));
     this.endPanel = c;
     const again = this.button(W / 2 - 130, H / 2 + 80, 220, "ריוואנץ'", () => this.fight.rematch(), 0x9a2a1a, 56);
     const menu = this.button(W / 2 + 130, H / 2 + 80, 220, 'תפריט', () => this.fight.exitToMenu(), 0x222233, 56);
     for (const b of [again, menu]) {
       b.bg.setDepth(71);
-      b.text.setDepth(72).setFontSize(26);
+      b.text.setDepth(72);
     }
     this.input.keyboard?.once('keydown-ENTER', () => this.fight.rematch());
   }

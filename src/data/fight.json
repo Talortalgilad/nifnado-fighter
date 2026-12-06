@@ -28,7 +28,7 @@
   "meter": { "blockAttacker": 0.5, "blockDefender": 3, "damageTaken": 0.08 },
   "pushFrames": 0.3,
   "stage": { "width": 2000, "wallMargin": 0 },
-  "maxSeparation": 920,
+  "maxSeparation": 800,
   "spawnGap": 420,
   "koSlowmo": 36,
   "introFrames": 110,
