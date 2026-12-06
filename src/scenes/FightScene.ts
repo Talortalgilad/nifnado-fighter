@@ -188,7 +188,7 @@ export class FightScene extends Phaser.Scene {
     for (const f of this.sim.f) drawShadow(g, f);
     order.forEach((f, k) => {
       const spr = this.sprites[this.sim.f.indexOf(f)];
-      if (spr) spr.update(f, 10 + k * 2);
+      if (spr) spr.update(f, 10 + k * 2, this.sim.hitstop);
       else drawFighter(this.gPlaceholder.setDepth(10 + k * 2), f);
     });
     this.gFx.clear();

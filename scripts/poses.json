@@ -132,11 +132,9 @@
       "idle"
     ],
     "crouch_punch": [
-      "punch_light",
       "crouch"
     ],
     "crouch_kick": [
-      "kick_light",
       "crouch"
     ],
     "jump_kick": [

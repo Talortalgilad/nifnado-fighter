@@ -638,6 +638,35 @@ async function buildChar(id) {
       .toFile(path.join(PREVIEW, id, `${f.name}_x${up}.png`));
   }
 
+  // per-frame geometry (art px, relative to the feet anchor; x forward, y negative = up), used by
+  // `npm run calibrate` to fit hitboxes to the drawn arm / leg
+  const metrics = {};
+  const tipDepth = CFG.tipDepthPx ?? 8;
+  const AX = FW / 2, AY = FH - footPad;
+  for (const f of frames) {
+    let x0 = FW, x1 = -1, y0 = FH, y1 = -1;
+    for (let y = 0; y < FH; y++)
+      for (let x = 0; x < FW; x++)
+        if (f.px[(y * FW + x) * 4 + 3]) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+    let ty0 = FH, ty1 = -1, tx0 = FW;
+    for (let y = 0; y < FH; y++)
+      for (let x = x1 - tipDepth + 1; x <= x1; x++)
+        if (x >= 0 && f.px[(y * FW + x) * 4 + 3]) {
+          if (y < ty0) ty0 = y;
+          if (y > ty1) ty1 = y;
+          if (x < tx0) tx0 = x;
+        }
+    metrics[f.name] = {
+      box: [x0 - AX, y0 - AY, x1 + 1 - AX, y1 + 1 - AY],
+      tip: [tx0 - AX, ty0 - AY, x1 + 1 - AX, ty1 + 1 - AY],
+    };
+  }
+
   // anims: idle_01..idle_04 -> idle: [...]
   const anims = {};
   for (const n of names) {
@@ -665,15 +694,19 @@ async function buildChar(id) {
   console.log(`${id}: ${frames.length} פריימים · סקייל ${scale.toFixed(3)} · ${palette.length} צבעים · אטלס ${ATLAS_W}×${ATLAS_H}`);
   if (Object.keys(borrowed).length)
     console.log(`  אנימציות שחסרות ומשתמשות בפוזה הקרובה: ${Object.entries(borrowed).map(([a, s]) => `${a}←${s}`).join(', ')}`);
-  return { frames: names, anims, borrowed, portrait, scale: 230 / CFG.fighterHeight };
+  return { frames: names, anims, borrowed, portrait, metrics, scale: 230 / CFG.fighterHeight };
 }
 
 async function build() {
   const manifest = { version: 1, chars: {} };
+  const built = [];
   for (const id of only.length ? only : POSES.ids) {
     if (!fs.existsSync(path.join(SRC, id))) continue;
     const r = await buildChar(id);
-    if (r) manifest.chars[id] = r;
+    if (r) {
+      manifest.chars[id] = r;
+      built.push(id);
+    }
   }
   fs.mkdirSync(OUT, { recursive: true });
   // keep fighters that weren't rebuilt this time
@@ -684,6 +717,11 @@ async function build() {
   }
   fs.writeFileSync(mf, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`\nmanifest: ${Object.keys(manifest.chars).join(', ') || '(ריק)'}`);
+  // fit hitboxes to the new sprites (skipped when testing on scratch folders)
+  if (!process.env.NF_ASSETS_OUT && built.length) {
+    const { calibrate } = await import('./calibrate.mjs');
+    calibrate(built);
+  }
 }
 
 if (cmd === 'check') await check();

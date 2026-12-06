@@ -5,13 +5,18 @@
       "frames": [
         "idle_01",
         "idle_02",
+        "walk_01",
         "walk_02",
+        "walk_03",
+        "walk_04",
         "crouch_01",
         "jump_02",
         "punch_light_02",
+        "punch_heavy_02",
         "punch_heavy_03",
         "kick_light_02",
         "kick_heavy_03",
+        "crouch_kick_01",
         "block_01",
         "hit_01",
         "knockdown_01",
@@ -24,7 +29,10 @@
           "idle_02"
         ],
         "walk": [
-          "walk_02"
+          "walk_01",
+          "walk_02",
+          "walk_03",
+          "walk_04"
         ],
         "crouch": [
           "crouch_01"
@@ -36,6 +44,7 @@
           "punch_light_02"
         ],
         "punch_heavy": [
+          "punch_heavy_02",
           "punch_heavy_03"
         ],
         "kick_light": [
@@ -43,6 +52,9 @@
         ],
         "kick_heavy": [
           "kick_heavy_03"
+        ],
+        "crouch_kick": [
+          "crouch_kick_01"
         ],
         "block": [
           "block_01"
@@ -60,10 +72,7 @@
           "victory_01"
         ],
         "crouch_punch": [
-          "punch_light_02"
-        ],
-        "crouch_kick": [
-          "kick_light_02"
+          "crouch_01"
         ],
         "jump_kick": [
           "kick_heavy_03"
@@ -85,8 +94,7 @@
         ]
       },
       "borrowed": {
-        "crouch_punch": "punch_light",
-        "crouch_kick": "kick_light",
+        "crouch_punch": "crouch",
         "jump_kick": "kick_heavy",
         "crouch_block": "crouch",
         "special2": "special1",
@@ -95,6 +103,274 @@
         "ko": "knockdown"
       },
       "portrait": true,
+      "metrics": {
+        "idle_01": {
+          "box": [
+            -41,
+            -160,
+            47,
+            0
+          ],
+          "tip": [
+            39,
+            -130,
+            47,
+            -2
+          ]
+        },
+        "idle_02": {
+          "box": [
+            -41,
+            -160,
+            47,
+            0
+          ],
+          "tip": [
+            39,
+            -129,
+            47,
+            -2
+          ]
+        },
+        "walk_01": {
+          "box": [
+            -38,
+            -156,
+            39,
+            0
+          ],
+          "tip": [
+            31,
+            -130,
+            39,
+            -101
+          ]
+        },
+        "walk_02": {
+          "box": [
+            -55,
+            -158,
+            51,
+            0
+          ],
+          "tip": [
+            43,
+            -15,
+            51,
+            -6
+          ]
+        },
+        "walk_03": {
+          "box": [
+            -57,
+            -158,
+            40,
+            0
+          ],
+          "tip": [
+            32,
+            -130,
+            40,
+            -1
+          ]
+        },
+        "walk_04": {
+          "box": [
+            -45,
+            -157,
+            41,
+            0
+          ],
+          "tip": [
+            33,
+            -129,
+            41,
+            -107
+          ]
+        },
+        "crouch_01": {
+          "box": [
+            -49,
+            -135,
+            40,
+            0
+          ],
+          "tip": [
+            32,
+            -109,
+            40,
+            -82
+          ]
+        },
+        "jump_02": {
+          "box": [
+            -36,
+            -116,
+            28,
+            0
+          ],
+          "tip": [
+            20,
+            -100,
+            28,
+            -37
+          ]
+        },
+        "punch_light_02": {
+          "box": [
+            -37,
+            -160,
+            78,
+            0
+          ],
+          "tip": [
+            70,
+            -130,
+            78,
+            -119
+          ]
+        },
+        "punch_heavy_02": {
+          "box": [
+            -56,
+            -159,
+            45,
+            0
+          ],
+          "tip": [
+            37,
+            -129,
+            45,
+            -100
+          ]
+        },
+        "punch_heavy_03": {
+          "box": [
+            -54,
+            -157,
+            77,
+            0
+          ],
+          "tip": [
+            69,
+            -128,
+            77,
+            -116
+          ]
+        },
+        "kick_light_02": {
+          "box": [
+            -69,
+            -158,
+            76,
+            0
+          ],
+          "tip": [
+            68,
+            -102,
+            76,
+            -74
+          ]
+        },
+        "kick_heavy_03": {
+          "box": [
+            -59,
+            -158,
+            81,
+            0
+          ],
+          "tip": [
+            73,
+            -155,
+            81,
+            -129
+          ]
+        },
+        "crouch_kick_01": {
+          "box": [
+            -62,
+            -101,
+            88,
+            0
+          ],
+          "tip": [
+            80,
+            -11,
+            88,
+            -2
+          ]
+        },
+        "block_01": {
+          "box": [
+            -54,
+            -148,
+            48,
+            0
+          ],
+          "tip": [
+            40,
+            -65,
+            48,
+            -9
+          ]
+        },
+        "hit_01": {
+          "box": [
+            -52,
+            -157,
+            48,
+            0
+          ],
+          "tip": [
+            40,
+            -91,
+            48,
+            -77
+          ]
+        },
+        "knockdown_01": {
+          "box": [
+            -85,
+            -56,
+            85,
+            0
+          ],
+          "tip": [
+            77,
+            -23,
+            85,
+            -11
+          ]
+        },
+        "special1_02": {
+          "box": [
+            -36,
+            -160,
+            87,
+            0
+          ],
+          "tip": [
+            79,
+            -130,
+            87,
+            -122
+          ]
+        },
+        "victory_01": {
+          "box": [
+            -42,
+            -168,
+            31,
+            0
+          ],
+          "tip": [
+            23,
+            -112,
+            31,
+            -1
+          ]
+        }
+      },
       "scale": 1.4375
     }
   }

@@ -22,12 +22,27 @@
   "airHitLaunch": 9,
   "airHitVx": 3.2,
   "sweepLaunch": 5,
-  "comboScaling": { "freeHits": 2, "decay": 0.9, "min": 0.4 },
-  "hitstopByStrength": { "light": 6, "medium": 8, "heavy": 10 },
+  "comboScaling": {
+    "freeHits": 2,
+    "decay": 0.9,
+    "min": 0.4
+  },
+  "hitstopByStrength": {
+    "light": 6,
+    "medium": 8,
+    "heavy": 10
+  },
   "blockHitstopFactor": 0.7,
-  "meter": { "blockAttacker": 0.5, "blockDefender": 3, "damageTaken": 0.08 },
+  "meter": {
+    "blockAttacker": 0.5,
+    "blockDefender": 3,
+    "damageTaken": 0.08
+  },
   "pushFrames": 0.3,
-  "stage": { "width": 2000, "wallMargin": 0 },
+  "stage": {
+    "width": 2000,
+    "wallMargin": 0
+  },
   "maxSeparation": 800,
   "spawnGap": 420,
   "koSlowmo": 36,
@@ -35,5 +50,17 @@
   "fightAnnounceAt": 65,
   "koWait": 150,
   "roundOverWait": 140,
-  "trainingRefillDelay": 50
+  "trainingRefillDelay": 50,
+  "calibration": {
+    "hitDepth": {
+      "light": 42,
+      "medium": 50,
+      "heavy": 56
+    },
+    "hitPadFwd": 6,
+    "hitPadY": 6,
+    "hurtShort": 12,
+    "limbFrom": 20,
+    "hurtPadY": 4
+  }
 }
