@@ -1,0 +1,538 @@
+{
+  "id": "yoni",
+  "look": {
+    "beard": true,
+    "kippah": true,
+    "belly": true
+  },
+  "name": "YONI",
+  "nameHe": "יוני",
+  "nickname": "הצדיק",
+  "colors": {
+    "shirt": "#f2f2f2",
+    "pants": "#1c1c22",
+    "skin": "#e0b48c",
+    "hair": "#2a1d14",
+    "accent": "#111111"
+  },
+  "health": 1100,
+  "walkF": 2.6,
+  "walkB": 2.13,
+  "jump": {
+    "vy": -17.5,
+    "vxF": 5.4,
+    "vxB": -4.6,
+    "gravity": 0.92
+  },
+  "height": 230,
+  "crouchHeight": 150,
+  "width": 84,
+  "hurtboxes": {
+    "stand": [
+      {
+        "x": -26,
+        "y": -232,
+        "w": 52,
+        "h": 50
+      },
+      {
+        "x": -46,
+        "y": -186,
+        "w": 92,
+        "h": 112
+      },
+      {
+        "x": -40,
+        "y": -76,
+        "w": 80,
+        "h": 76
+      }
+    ],
+    "crouch": [
+      {
+        "x": -26,
+        "y": -152,
+        "w": 52,
+        "h": 46
+      },
+      {
+        "x": -48,
+        "y": -110,
+        "w": 96,
+        "h": 110
+      }
+    ],
+    "air": [
+      {
+        "x": -26,
+        "y": -210,
+        "w": 52,
+        "h": 48
+      },
+      {
+        "x": -44,
+        "y": -165,
+        "w": 88,
+        "h": 120
+      }
+    ]
+  },
+  "pushbox": {
+    "stand": {
+      "x": -42,
+      "y": -210,
+      "w": 84,
+      "h": 210
+    },
+    "crouch": {
+      "x": -42,
+      "y": -140,
+      "w": 84,
+      "h": 140
+    },
+    "air": {
+      "x": -42,
+      "y": -190,
+      "w": 84,
+      "h": 130
+    }
+  },
+  "throw": {
+    "range": 162,
+    "damage": 140
+  },
+  "moves": {
+    "s_lp": {
+      "id": "s_lp",
+      "anim": "punch_light",
+      "startup": 4,
+      "active": 3,
+      "recovery": 7,
+      "damage": 43,
+      "chip": 0,
+      "meterGain": 9,
+      "hitstun": 14,
+      "blockstun": 10,
+      "pushback": 18,
+      "hitstop": 6,
+      "strength": "light",
+      "level": "high",
+      "limb": "arm",
+      "hitboxes": [
+        {
+          "x": 20,
+          "y": -196,
+          "w": 75,
+          "h": 28
+        }
+      ],
+      "hurtboxes": [
+        {
+          "x": 20,
+          "y": -196,
+          "w": 60,
+          "h": 28,
+          "f": [
+            4,
+            7
+          ]
+        }
+      ],
+      "cancel": [
+        "s_lp",
+        "s_lk",
+        "c_lp",
+        "c_lk",
+        "s_hp",
+        "s_hk",
+        "c_hp",
+        "c_hk",
+        "special",
+        "super"
+      ]
+    },
+    "s_hp": {
+      "id": "s_hp",
+      "anim": "punch_heavy",
+      "startup": 8,
+      "active": 4,
+      "recovery": 19,
+      "damage": 108,
+      "chip": 0,
+      "meterGain": 22,
+      "hitstun": 22,
+      "blockstun": 16,
+      "pushback": 28,
+      "hitstop": 10,
+      "strength": "heavy",
+      "level": "high",
+      "limb": "arm",
+      "hitboxes": [
+        {
+          "x": 25,
+          "y": -200,
+          "w": 115,
+          "h": 34
+        }
+      ],
+      "hurtboxes": [
+        {
+          "x": 25,
+          "y": -200,
+          "w": 95,
+          "h": 34,
+          "f": [
+            6,
+            20
+          ]
+        }
+      ],
+      "cancel": [
+        "special",
+        "super"
+      ],
+      "velocity": [
+        {
+          "f": [
+            1,
+            6
+          ],
+          "x": 2.5
+        }
+      ]
+    },
+    "s_lk": {
+      "id": "s_lk",
+      "anim": "kick_light",
+      "startup": 5,
+      "active": 3,
+      "recovery": 9,
+      "damage": 49,
+      "chip": 0,
+      "meterGain": 10,
+      "hitstun": 15,
+      "blockstun": 11,
+      "pushback": 20,
+      "hitstop": 6,
+      "strength": "light",
+      "level": "high",
+      "limb": "leg",
+      "hitboxes": [
+        {
+          "x": 15,
+          "y": -112,
+          "w": 90,
+          "h": 30
+        }
+      ],
+      "cancel": [
+        "s_lp",
+        "s_lk",
+        "c_lp",
+        "c_lk",
+        "s_hp",
+        "s_hk",
+        "c_hp",
+        "c_hk",
+        "special",
+        "super"
+      ]
+    },
+    "s_hk": {
+      "id": "s_hk",
+      "anim": "kick_heavy",
+      "startup": 11,
+      "active": 4,
+      "recovery": 21,
+      "damage": 119,
+      "chip": 0,
+      "meterGain": 24,
+      "hitstun": 22,
+      "blockstun": 15,
+      "pushback": 32,
+      "hitstop": 10,
+      "strength": "heavy",
+      "level": "high",
+      "limb": "leg",
+      "hitboxes": [
+        {
+          "x": 20,
+          "y": -215,
+          "w": 120,
+          "h": 40
+        }
+      ],
+      "hurtboxes": [
+        {
+          "x": 20,
+          "y": -215,
+          "w": 90,
+          "h": 40,
+          "f": [
+            8,
+            22
+          ]
+        }
+      ],
+      "cancel": []
+    },
+    "c_lp": {
+      "id": "c_lp",
+      "anim": "crouch_punch",
+      "startup": 4,
+      "active": 2,
+      "recovery": 7,
+      "damage": 38,
+      "chip": 0,
+      "meterGain": 8,
+      "hitstun": 13,
+      "blockstun": 9,
+      "pushback": 16,
+      "hitstop": 6,
+      "strength": "light",
+      "level": "high",
+      "limb": "arm",
+      "hitboxes": [
+        {
+          "x": 20,
+          "y": -128,
+          "w": 75,
+          "h": 26
+        }
+      ],
+      "cancel": [
+        "s_lp",
+        "s_lk",
+        "c_lp",
+        "c_lk",
+        "s_hp",
+        "s_hk",
+        "c_hp",
+        "c_hk",
+        "special",
+        "super"
+      ]
+    },
+    "c_hp": {
+      "id": "c_hp",
+      "anim": "crouch_punch",
+      "startup": 6,
+      "active": 4,
+      "recovery": 19,
+      "damage": 103,
+      "chip": 0,
+      "meterGain": 21,
+      "hitstun": 21,
+      "blockstun": 15,
+      "pushback": 24,
+      "hitstop": 9,
+      "strength": "heavy",
+      "level": "high",
+      "limb": "arm",
+      "hitboxes": [
+        {
+          "x": 0,
+          "y": -245,
+          "w": 80,
+          "h": 120
+        }
+      ],
+      "cancel": [
+        "special",
+        "super"
+      ]
+    },
+    "c_lk": {
+      "id": "c_lk",
+      "anim": "crouch_kick",
+      "startup": 5,
+      "active": 3,
+      "recovery": 8,
+      "damage": 38,
+      "chip": 0,
+      "meterGain": 8,
+      "hitstun": 13,
+      "blockstun": 9,
+      "pushback": 16,
+      "hitstop": 6,
+      "strength": "light",
+      "level": "low",
+      "limb": "leg",
+      "hitboxes": [
+        {
+          "x": 15,
+          "y": -32,
+          "w": 95,
+          "h": 28
+        }
+      ],
+      "cancel": [
+        "s_lp",
+        "s_lk",
+        "c_lp",
+        "c_lk",
+        "s_hp",
+        "s_hk",
+        "c_hp",
+        "c_hk",
+        "special",
+        "super"
+      ]
+    },
+    "c_hk": {
+      "id": "c_hk",
+      "anim": "crouch_kick",
+      "startup": 8,
+      "active": 4,
+      "recovery": 23,
+      "damage": 97,
+      "chip": 0,
+      "meterGain": 19,
+      "hitstun": 20,
+      "blockstun": 14,
+      "pushback": 22,
+      "hitstop": 9,
+      "strength": "heavy",
+      "level": "low",
+      "limb": "leg",
+      "hitboxes": [
+        {
+          "x": 15,
+          "y": -30,
+          "w": 135,
+          "h": 28
+        }
+      ],
+      "cancel": [
+        "special",
+        "super"
+      ],
+      "knockdown": true,
+      "launch": 5
+    },
+    "j_lp": {
+      "id": "j_lp",
+      "anim": "jump_punch",
+      "startup": 4,
+      "active": 8,
+      "recovery": 3,
+      "damage": 43,
+      "chip": 0,
+      "meterGain": 9,
+      "hitstun": 14,
+      "blockstun": 10,
+      "pushback": 14,
+      "hitstop": 6,
+      "strength": "light",
+      "level": "overhead",
+      "limb": "arm",
+      "hitboxes": [
+        {
+          "x": 15,
+          "y": -165,
+          "w": 75,
+          "h": 30
+        }
+      ],
+      "cancel": []
+    },
+    "j_hp": {
+      "id": "j_hp",
+      "anim": "jump_punch",
+      "startup": 7,
+      "active": 6,
+      "recovery": 5,
+      "damage": 97,
+      "chip": 0,
+      "meterGain": 19,
+      "hitstun": 20,
+      "blockstun": 14,
+      "pushback": 20,
+      "hitstop": 9,
+      "strength": "heavy",
+      "level": "overhead",
+      "limb": "arm",
+      "hitboxes": [
+        {
+          "x": 15,
+          "y": -140,
+          "w": 100,
+          "h": 40
+        }
+      ],
+      "cancel": []
+    },
+    "j_lk": {
+      "id": "j_lk",
+      "anim": "jump_kick",
+      "startup": 5,
+      "active": 10,
+      "recovery": 3,
+      "damage": 49,
+      "chip": 0,
+      "meterGain": 10,
+      "hitstun": 15,
+      "blockstun": 10,
+      "pushback": 14,
+      "hitstop": 6,
+      "strength": "light",
+      "level": "overhead",
+      "limb": "leg",
+      "hitboxes": [
+        {
+          "x": 10,
+          "y": -95,
+          "w": 90,
+          "h": 35
+        }
+      ],
+      "cancel": []
+    },
+    "j_hk": {
+      "id": "j_hk",
+      "anim": "jump_kick",
+      "startup": 8,
+      "active": 6,
+      "recovery": 5,
+      "damage": 108,
+      "chip": 0,
+      "meterGain": 22,
+      "hitstun": 20,
+      "blockstun": 14,
+      "pushback": 20,
+      "hitstop": 10,
+      "strength": "heavy",
+      "level": "overhead",
+      "limb": "leg",
+      "hitboxes": [
+        {
+          "x": 15,
+          "y": -85,
+          "w": 115,
+          "h": 40
+        }
+      ],
+      "cancel": []
+    },
+    "throw": {
+      "id": "throw",
+      "anim": "throw",
+      "startup": 3,
+      "active": 2,
+      "recovery": 28,
+      "damage": 0,
+      "chip": 0,
+      "meterGain": 20,
+      "hitstun": 0,
+      "blockstun": 0,
+      "pushback": 0,
+      "hitstop": 0,
+      "strength": "heavy",
+      "level": "high",
+      "limb": "arm",
+      "hitboxes": [],
+      "cancel": [],
+      "throw": true
+    }
+  }
+}
