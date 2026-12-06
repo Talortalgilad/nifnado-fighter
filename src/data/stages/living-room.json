@@ -1,0 +1,50 @@
+{
+  "id": "living-room",
+  "nameHe": "הסלון",
+  "note": "Placeholder layers are drawn in code (src/fight/stage.ts). A texture loaded as stage-living-room-<layer> replaces its layer. scroll = parallax factor (x).",
+  "layers": [
+    {
+      "key": "far",
+      "scroll": 0.25,
+      "widthPx": 900,
+      "heightPx": 300,
+      "bottomPx": 60
+    },
+    {
+      "key": "mid",
+      "scroll": 0.6,
+      "widthPx": 1160,
+      "heightPx": 340,
+      "bottomPx": 16
+    },
+    {
+      "key": "floor",
+      "scroll": 1,
+      "widthPx": 1700,
+      "heightPx": 100,
+      "bottomPx": -80
+    }
+  ],
+  "crowd": [
+    {
+      "x": -165,
+      "shirt": "#1b1b1f",
+      "skin": "#c98e68",
+      "hair": "#1e1712",
+      "beard": true
+    },
+    {
+      "x": -120,
+      "shirt": "#e9e9e9",
+      "skin": "#d9a982",
+      "hair": null
+    },
+    {
+      "x": 150,
+      "shirt": "#8a8f96",
+      "skin": "#c98e68",
+      "hair": "#2a1d14"
+    }
+  ],
+  "crowdSeatPx": 44
+}

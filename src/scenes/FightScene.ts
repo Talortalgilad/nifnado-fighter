@@ -6,6 +6,8 @@ import { FixedStep } from '../core/loop';
 import { CHARS, FIGHT } from '../fight/config';
 import { drawBoxes, drawFighter, drawShadow, Effects } from '../fight/render';
 import { FighterSprite } from '../fight/spriteRender';
+import { EntityView } from '../fight/entityRender';
+import { Stage, STAGES } from '../fight/stage';
 import { FightSim, type FightEvent } from '../fight/sim';
 import { KeyboardInput } from '../ui/KeyboardInput';
 import type { HudScene } from './HudScene';
@@ -15,6 +17,8 @@ export interface FightSceneData {
   mode: FightMode;
   p1: string;
   p2: string;
+  /** stage id (default: the living room) */
+  stage?: string;
 }
 
 const SHAKE: Record<string, [number, number]> = { light: [0, 0], medium: [90, 0.003], heavy: [140, 0.006] };
@@ -36,6 +40,10 @@ export class FightScene extends Phaser.Scene {
   private effects = new Effects();
   /** per fighter: its pixel-art sprite, or null = placeholder figure */
   private sprites: (FighterSprite | null)[] = [];
+  private entityView!: EntityView;
+  private stage!: Stage;
+  /** darkens the stage (not the fighters) during the super cinematic */
+  private dim!: Phaser.GameObjects.Rectangle;
   private camX = FIGHT.stage.width / 2;
   private camY = H / 2;
 
@@ -56,13 +64,15 @@ export class FightScene extends Phaser.Scene {
     this.bot = new SparringBot();
     this.dummy.mode = 'stand';
     this.kb = new KeyboardInput(this);
-    this.drawStage();
+    this.stage = new Stage(this, STAGES[this.cfg.stage ?? 'living-room'] ?? STAGES['living-room']);
     this.gFighters = this.add.graphics().setDepth(9);
     this.sprites = [this.cfg.p1, this.cfg.p2].map((id) => {
       const data = FighterSprite.available(this, id);
       return data ? new FighterSprite(this, id, data) : null;
     });
     this.gPlaceholder = this.add.graphics().setDepth(11);
+    this.entityView = new EntityView(this);
+    this.dim = this.add.rectangle(FIGHT.stage.width / 2, FLOOR_Y - 300, FIGHT.stage.width + 3000, 2400, 0x05030f, 0.78).setDepth(5).setAlpha(0);
     this.gFx = this.add.graphics().setDepth(20);
     this.gBoxes = this.add.graphics().setDepth(30);
     this.cameras.main.setZoom(RES);
@@ -122,6 +132,7 @@ export class FightScene extends Phaser.Scene {
       for (const ev of this.sim.events) this.onEvent(ev);
     }
     this.effects.update(Math.max(1, steps));
+    this.stage.update(steps);
     this.render(steps);
   }
 
@@ -139,6 +150,7 @@ export class FightScene extends Phaser.Scene {
     switch (ev.type) {
       case 'hit': {
         this.effects.hit(ev.x, FLOOR_Y + ev.y, ev.strength);
+        if (ev.strength === 'heavy' || ev.combo >= 3) this.stage.cheer(40);
         const [d, i] = SHAKE[ev.strength];
         if (d) this.cameras.main.shake(d, i);
         if (this.hud?.touch?.visible && navigator.vibrate) navigator.vibrate(ev.strength === 'heavy' ? 35 : 15);
@@ -154,7 +166,17 @@ export class FightScene extends Phaser.Scene {
       case 'tech':
         this.effects.block(ev.x, FLOOR_Y + ev.y, 'heavy');
         break;
+      case 'super':
+        this.stage.cheer(120);
+        this.cameras.main.flash(120, 255, 255, 255);
+        this.cameras.main.shake(420, 0.006);
+        if (this.hud?.touch?.visible && navigator.vibrate) navigator.vibrate([30, 30, 60]);
+        break;
+      case 'clash':
+        this.effects.block(ev.x, FLOOR_Y + ev.y, 'heavy');
+        break;
       case 'ko':
+        this.stage.cheer(150);
         this.cameras.main.shake(300, 0.01);
         if (this.hud?.touch?.visible && navigator.vibrate) navigator.vibrate([60, 40, 120]);
         break;
@@ -191,44 +213,12 @@ export class FightScene extends Phaser.Scene {
       if (spr) spr.update(f, 10 + k * 2, this.sim.hitstop);
       else drawFighter(this.gPlaceholder.setDepth(10 + k * 2), f);
     });
+    this.entityView.render(this.sim.entities);
+    // super: stage goes dark at once, fades back after the freeze
+    this.dim.setAlpha(this.sim.superFreeze > 0 ? 1 : Math.max(0, this.dim.alpha - 0.1));
     this.gFx.clear();
     this.effects.draw(this.gFx);
     this.gBoxes.clear();
     if (this.showBoxes) for (const f of this.sim.f) drawBoxes(this.gBoxes, f);
-  }
-
-  /** Placeholder stage: night sky, skyline (parallax), floor with perspective lines. */
-  private drawStage(): void {
-    const sw = FIGHT.stage.width;
-    const sky = this.add.graphics().setScrollFactor(0.15, 0.6).setDepth(0);
-    sky.fillGradientStyle(0x14102e, 0x14102e, 0x4a2a5e, 0x4a2a5e, 1);
-    sky.fillRect(-400, -200, W + 1200, FLOOR_Y + 300);
-    sky.fillStyle(0xfff3c4, 0.9).fillCircle(980, 140, 46);
-    sky.fillStyle(0x14102e, 1).fillCircle(1000, 128, 40);
-
-    const far = this.add.graphics().setScrollFactor(0.45, 0.85).setDepth(1);
-    let x = -300;
-    let i = 0;
-    while (x < sw + 300) {
-      const bw = 80 + ((i * 53) % 90);
-      const bh = 140 + ((i * 97) % 220);
-      far.fillStyle(0x231a3d, 1).fillRect(x, FLOOR_Y - 40 - bh, bw, bh + 60);
-      far.fillStyle(0xffd77a, 0.5);
-      for (let wy = FLOOR_Y - 20 - bh; wy < FLOOR_Y - 60; wy += 28) {
-        for (let wx = x + 10; wx < x + bw - 14; wx += 22) if ((wx * 7 + wy * 3 + i) % 5 === 0) far.fillRect(wx, wy, 9, 13);
-      }
-      x += bw + 6;
-      i++;
-    }
-
-    const floor = this.add.graphics().setDepth(2);
-    floor.fillGradientStyle(0x5a3b2c, 0x5a3b2c, 0x2b1b14, 0x2b1b14, 1);
-    floor.fillRect(-200, FLOOR_Y - 30, sw + 400, 400);
-    floor.fillStyle(0x7a5440, 1).fillRect(-200, FLOOR_Y - 32, sw + 400, 6);
-    for (let lx = -200; lx <= sw + 200; lx += 100) {
-      floor.lineStyle(2, 0x000000, 0.18).lineBetween(lx, FLOOR_Y - 26, sw / 2 + (lx - sw / 2) * 1.5, FLOOR_Y + 300);
-    }
-    // stage edges
-    floor.fillStyle(0x000000, 0.35).fillRect(-200, FLOOR_Y - 400, 200, 800).fillRect(sw, FLOOR_Y - 400, 200, 800);
   }
 }

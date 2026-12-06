@@ -72,6 +72,11 @@ HD pixel art fighting game sprite, 90s arcade style (Street Fighter III / King o
 ## זירה: הסלון (3 תמונות, 1920×1080)
 פרומפט הזירה מהאפיון, עם `Scene: a cozy Israeli living room at night, grey sofa, coffee table with soda bottles and snacks, warm lamp light, big window`, פעם לכל שכבה:
 `assets/stages/living-room/bg_far.png` (חלון ושמיים), `bg_mid.png` (הקירות והספה), `fg.png` (קדמת הבמה, הרצפה).
+- כל שכבה פנורמה רחבה (יחס 3:1 בערך, למשל 2400×800), כי המצלמה זזה לצדדים.
+- `bg_far`: רק שמיים בלילה ועיר. בלי חדר.
+- `bg_mid`: הקיר, הספה, השולחן והמנורה. במקום החלונות רקע ירוק `#00FF00` (שם יראו את השכבה הרחוקה). בלי אנשים על הספה, את החברים אני מצייר.
+- `fg`: רק רצפת עץ ושטיח, מבט מהצד, ירוק מעל הרצפה.
+- כרגע יש זירה זמנית מצוירת בקוד באותו מבנה, אז כל שכבה שתגיע פשוט תחליף את שלה.
 
 ## אפקטים
 לא צריך: ניצוצות, להבות וסימני שאלה אצייר בקוד. אם בא לך, ארגז AOG ומטוס (`effects/aog_crate.png`, `effects/plane.png`, רקע שקוף) ייראו טוב יותר מציור בקוד.

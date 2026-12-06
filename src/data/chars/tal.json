@@ -49,29 +49,29 @@
     "crouch": [
       {
         "x": -26,
-        "y": -194,
+        "y": -152,
         "w": 52,
         "h": 46
       },
       {
         "x": -41,
-        "y": -152,
+        "y": -110,
         "w": 82,
-        "h": 152
+        "h": 110
       }
     ],
     "air": [
       {
         "x": -26,
-        "y": -167,
+        "y": -210,
         "w": 52,
         "h": 48
       },
       {
         "x": -37,
-        "y": -123,
+        "y": -165,
         "w": 74,
-        "h": 78
+        "h": 120
       }
     ]
   },
@@ -99,6 +99,13 @@
     "range": 155,
     "damage": 120
   },
+  "specials": {
+    "6": "sp_question",
+    "5": "sp_question",
+    "2": "sp_scroll",
+    "4": "sp_crate"
+  },
+  "super": "su_plane",
   "moves": {
     "s_lp": {
       "id": "s_lp",
@@ -193,9 +200,9 @@
         {
           "f": [
             1,
-            6
+            7
           ],
-          "x": 2.5
+          "x": 4.4
         }
       ]
     },
@@ -284,7 +291,16 @@
           ]
         }
       ],
-      "cancel": []
+      "cancel": [],
+      "velocity": [
+        {
+          "f": [
+            1,
+            9
+          ],
+          "x": 3.4
+        }
+      ]
     },
     "c_lp": {
       "id": "c_lp",
@@ -442,6 +458,15 @@
             22
           ]
         }
+      ],
+      "velocity": [
+        {
+          "f": [
+            1,
+            7
+          ],
+          "x": 3.0
+        }
       ]
     },
     "j_lp": {
@@ -567,6 +592,206 @@
       "hitboxes": [],
       "cancel": [],
       "throw": true
+    },
+    "sp_question": {
+      "chip": 0,
+      "meterGain": 0,
+      "hitstun": 0,
+      "blockstun": 0,
+      "pushback": 0,
+      "damage": 0,
+      "strength": "heavy",
+      "level": "high",
+      "hitboxes": [],
+      "cancel": [
+        "super"
+      ],
+      "special": true,
+      "active": 1,
+      "id": "sp_question",
+      "anim": "special1",
+      "nameHe": "תוכיח!",
+      "startup": 14,
+      "recovery": 26,
+      "spawn": [
+        {
+          "f": 14,
+          "kind": "projectile",
+          "sprite": "question",
+          "x": 80,
+          "y": -170,
+          "vx": 8,
+          "w": 56,
+          "h": 64,
+          "life": 150,
+          "limit": 1,
+          "hit": {
+            "damage": 55,
+            "chip": 6,
+            "meterGain": 15,
+            "hitstun": 50,
+            "blockstun": 16,
+            "pushback": 24,
+            "hitstop": 10,
+            "strength": "heavy",
+            "level": "high"
+          }
+        }
+      ]
+    },
+    "sp_scroll": {
+      "chip": 0,
+      "meterGain": 0,
+      "hitstun": 0,
+      "blockstun": 0,
+      "pushback": 0,
+      "damage": 0,
+      "strength": "heavy",
+      "level": "high",
+      "hitboxes": [],
+      "cancel": [
+        "super"
+      ],
+      "special": true,
+      "active": 1,
+      "id": "sp_scroll",
+      "anim": "special3",
+      "nameHe": "גליל 14 עמודים",
+      "startup": 12,
+      "recovery": 22,
+      "spawn": [
+        {
+          "f": 12,
+          "kind": "zone",
+          "sprite": "scroll",
+          "x": 50,
+          "y": 0,
+          "w": 300,
+          "h": 16,
+          "grow": 18,
+          "life": 240,
+          "slow": 0.45,
+          "limit": 1
+        }
+      ]
+    },
+    "sp_crate": {
+      "chip": 0,
+      "meterGain": 0,
+      "hitstun": 0,
+      "blockstun": 0,
+      "pushback": 0,
+      "damage": 0,
+      "strength": "heavy",
+      "level": "high",
+      "hitboxes": [],
+      "cancel": [
+        "super"
+      ],
+      "special": true,
+      "active": 1,
+      "id": "sp_crate",
+      "anim": "special2",
+      "nameHe": "חלק חילוף דחוף",
+      "startup": 16,
+      "recovery": 24,
+      "spawn": [
+        {
+          "f": 16,
+          "kind": "faller",
+          "sprite": "crate",
+          "target": true,
+          "lead": 18,
+          "x": 0,
+          "y": -800,
+          "vy": 2,
+          "gravity": 0.9,
+          "w": 90,
+          "h": 90,
+          "life": 150,
+          "linger": 40,
+          "limit": 1,
+          "hit": {
+            "damage": 85,
+            "chip": 9,
+            "meterGain": 15,
+            "hitstun": 24,
+            "blockstun": 18,
+            "pushback": 20,
+            "hitstop": 12,
+            "strength": "heavy",
+            "level": "overhead",
+            "knockdown": true,
+            "launch": 6
+          }
+        }
+      ]
+    },
+    "su_plane": {
+      "chip": 0,
+      "meterGain": 0,
+      "hitstun": 0,
+      "blockstun": 0,
+      "pushback": 0,
+      "damage": 0,
+      "strength": "heavy",
+      "level": "high",
+      "hitboxes": [],
+      "cancel": [],
+      "active": 1,
+      "id": "su_plane",
+      "anim": "super",
+      "nameHe": "טיסת חלקים",
+      "startup": 20,
+      "recovery": 40,
+      "spawn": [
+        {
+          "f": 2,
+          "kind": "plane",
+          "sprite": "plane",
+          "x": -650,
+          "y": -380,
+          "vx": 16,
+          "w": 220,
+          "h": 70,
+          "life": 110,
+          "drops": {
+            "first": 16,
+            "every": 9,
+            "count": 5,
+            "spread": 40,
+            "spawn": {
+              "f": 0,
+              "kind": "faller",
+              "sprite": "part",
+              "target": true,
+              "x": 0,
+              "y": -380,
+              "vy": 2,
+              "gravity": 0.8,
+              "w": 50,
+              "h": 50,
+              "life": 90,
+              "linger": 14,
+              "hit": {
+                "damage": 60,
+                "chip": 6,
+                "meterGain": 0,
+                "hitstun": 30,
+                "blockstun": 14,
+                "pushback": 6,
+                "hitstop": 6,
+                "strength": "medium",
+                "level": "overhead",
+                "ignoreJuggle": true
+              }
+            }
+          }
+        }
+      ],
+      "super": true,
+      "cost": 100,
+      "invuln": 60
     }
   }
 }

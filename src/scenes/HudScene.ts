@@ -109,6 +109,9 @@ export class HudScene extends Phaser.Scene {
           this.comboTimer[ev.attacker] = 70;
         }
         break;
+      case 'super':
+        this.superCinematic(ev.side, ev.name);
+        break;
       case 'ko':
         this.flash.setAlpha(0.85);
         this.tweens.add({ targets: this.flash, alpha: 0, duration: 450 });
@@ -117,6 +120,38 @@ export class HudScene extends Phaser.Scene {
         this.time.delayedCall(400, () => this.showEnd(ev.winner));
         break;
     }
+  }
+
+  /** Super: a band across the screen, the fighter's portrait slides in with the move's name. */
+  private superCinematic(side: 0 | 1, name: string): void {
+    const f = this.fight.sim.f[side];
+    const ms = (FIGHT.superFreeze / FIGHT.fps) * 1000;
+    const fromLeft = side === 0;
+    const bandY = H * 0.45;
+    const band = this.add.rectangle(W / 2, bandY, W, 220, 0x000000, 0.75).setDepth(45);
+    const stripe = this.add.rectangle(W / 2, bandY - 112, W, 6, 0xffd23a, 1).setDepth(45);
+    const stripe2 = this.add.rectangle(W / 2, bandY + 112, W, 6, 0xffd23a, 1).setDepth(45);
+    const parts: Phaser.GameObjects.GameObject[] = [band, stripe, stripe2];
+    const key = `portrait-${f.data.id}`;
+    const px = fromLeft ? 210 : W - 210;
+    const off = fromLeft ? -400 : 400;
+    if (this.textures.exists(key)) {
+      const p = this.add.image(px + off, bandY, key).setScale(BASE).setDepth(46).setFlipX(!fromLeft);
+      parts.push(p);
+      this.tweens.add({ targets: p, x: px, duration: 160, ease: 'Cubic.Out' });
+    }
+    const tx = fromLeft ? W - 380 : 380;
+    const title = ptext(this, tx - off, bandY - 18, name, { size: 64, color: '#ffe14d', stroke: '#5a1a00', strokePx: 2 }).setOrigin(0.5).setDepth(46);
+    const sub = ptext(this, tx - off, bandY + 44, `${f.data.nameHe} "${f.data.nickname}"`, { size: 26, color: '#ffffff' }).setOrigin(0.5).setDepth(46);
+    parts.push(title, sub);
+    this.tweens.add({ targets: [title, sub], x: tx, duration: 200, delay: 60, ease: 'Cubic.Out' });
+    for (const o of [band, stripe, stripe2]) {
+      (o as Phaser.GameObjects.Rectangle).setScale(1, 0);
+      this.tweens.add({ targets: o, scaleY: 1, duration: 90 });
+    }
+    this.time.delayedCall(ms, () => {
+      this.tweens.add({ targets: parts, alpha: 0, duration: 140, onComplete: () => parts.forEach((o) => o.destroy()) });
+    });
   }
 
   private showAnnounce(text: string, big: boolean): void {
@@ -196,6 +231,10 @@ export class HudScene extends Phaser.Scene {
     });
 
     this.timerText.setText(sim.training ? '∞' : String(Math.ceil(sim.timer / FIGHT.fps)));
+    // super button lights up when P1 can afford the super
+    const p1 = sim.f[0];
+    const su = p1.data.super ? p1.data.moves[p1.data.super] : undefined;
+    this.touch.setSuperReady(!!su && p1.meter >= (su.cost ?? FIGHT.meterPerLevel));
     this.touch.draw();
     if (this.info) this.updateTraining();
   }

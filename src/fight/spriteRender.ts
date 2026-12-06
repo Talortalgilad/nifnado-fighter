@@ -72,8 +72,10 @@ export class FighterSprite {
       const activeEnd = m.startup + m.active - 1;
       const n = frames.length;
       if (n === 1) {
-        // a single "extended" pose: wind up from idle, hold through active and half the recovery
-        const show = f.mf >= Math.max(1, m.startup - 2) && f.mf <= activeEnd + Math.ceil(m.recovery / 2);
+        // a single "extended" pose: wind up from idle, hold through active and half the recovery.
+        // specials / supers show their pose from the first frame (it reads as the cast)
+        const cast = m.special || m.super;
+        const show = f.mf >= (cast ? 1 : Math.max(1, m.startup - 2)) && f.mf <= activeEnd + Math.ceil(m.recovery * (cast ? 0.7 : 0.5));
         return show ? frames[0] : this.anim(f.crouching ? 'crouch' : 'idle')[0];
       }
       // several images: wind-up images over the startup, last image while active, back down in recovery

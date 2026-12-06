@@ -41,6 +41,69 @@ export interface MoveData {
   /** visual: which limb the placeholder renderer extends */
   limb?: 'arm' | 'leg';
   throw?: boolean;
+  /** special move (no body hitbox needed: hits come from what it spawns) */
+  special?: boolean;
+  /** super move: costs `cost` meter, freezes the screen, attacker invulnerable for `invuln` frames */
+  super?: boolean;
+  cost?: number;
+  invuln?: number;
+  /** display name (super cinematic) */
+  nameHe?: string;
+  /** objects the move creates on a given move frame */
+  spawn?: SpawnData[];
+  /** hitboxes/hurtboxes are left alone by `npm run calibrate` */
+  fit?: boolean;
+}
+
+/** What an object's hit does (same meaning as the fields of MoveData). */
+export interface HitData {
+  damage: number;
+  chip: number;
+  meterGain: number;
+  hitstun: number;
+  blockstun: number;
+  pushback: number;
+  hitstop?: number;
+  strength: Strength;
+  level: HitLevel;
+  knockdown?: boolean;
+  launch?: number;
+  /** may hit a juggled opponent past the juggle limit (super) */
+  ignoreJuggle?: boolean;
+}
+
+export type EntityKind = 'projectile' | 'zone' | 'faller' | 'plane';
+
+/** An object spawned by a move: projectile, floor zone, falling object, or a plane that drops fallers. */
+export interface SpawnData {
+  /** move frame on which it appears */
+  f: number;
+  kind: EntityKind;
+  /** renderer key */
+  sprite: string;
+  /** offset from the owner's feet (forward, negative = up). Faller with `target`: x is relative to the opponent */
+  x: number;
+  y: number;
+  vx?: number;
+  vy?: number;
+  gravity?: number;
+  /** hitbox size, centred on the object (zone: full length / height) */
+  w: number;
+  h: number;
+  life: number;
+  /** faller: placed above the opponent (aimed `lead` frames ahead of his movement) */
+  target?: boolean;
+  lead?: number;
+  /** faller: frames it stays on the floor after landing */
+  linger?: number;
+  /** zone: frames to unroll, speed factor for the opponent standing on it */
+  grow?: number;
+  slow?: number;
+  /** most objects with this sprite one fighter may own at a time (the move is refused past it) */
+  limit?: number;
+  /** plane: drops `count` objects every `every` frames, starting at frame `first` */
+  drops?: { first: number; every: number; count: number; spread: number; spawn: SpawnData };
+  hit?: HitData;
 }
 
 export interface CharData {
@@ -61,5 +124,9 @@ export interface CharData {
   hurtboxes: { stand: Box[]; crouch: Box[]; air: Box[] };
   pushbox: { stand: Box; crouch: Box; air: Box };
   throw: { range: number; damage: number };
+  /** special button + direction ('6' forward, '4' back, '2' down, '5' none) -> move id */
+  specials?: Record<string, string>;
+  /** super button -> move id */
+  super?: string;
   moves: Record<string, MoveData>;
 }

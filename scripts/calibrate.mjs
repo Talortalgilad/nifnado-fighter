@@ -8,7 +8,8 @@
  * src/data/chars/<id>.json, so every number still lives in JSON:
  *  - attack hitbox   = the drawn fist / foot of the move's extended frame (last frame of its animation)
  *  - limb hurtbox    = the extended arm / leg, a little shorter than the hitbox, while it is drawn out
- *  - base hurtboxes  = top of the crouch / jump boxes follows the crouch / jump sprite
+ * Base hurtboxes (stand / crouch / air) are design values and are never touched: crouching must
+ * duck under standing jabs whatever the crouch drawing looks like.
  * Moves whose animation is still borrowed from another pose are left alone, and so is any move
  * with "fit": false. Constants: src/data/fight.json → calibration.
  */
@@ -34,7 +35,8 @@ export function calibrate(ids, { dry = false, manifestPath = 'public/sprites/man
     const W = (v) => Math.round(v * k);
 
     for (const m of Object.values(data.moves)) {
-      if (m.throw || m.fit === false || !own(m.anim)) continue;
+      // throws, specials (their hits come from projectiles) and moves without a body hitbox are skipped
+      if (m.throw || m.fit === false || m.special || m.super || !m.hitboxes?.length || !own(m.anim)) continue;
       const frames = spr.anims[m.anim];
       const g = spr.metrics[frames[frames.length - 1]];
       if (!g) continue;
@@ -59,26 +61,7 @@ export function calibrate(ids, { dry = false, manifestPath = 'public/sprites/man
         log.push(`${m.id.padEnd(5)} reach ${old ? old.x + old.w : '-'} → ${hit.x + hit.w}, y ${old?.y ?? '-'} → ${hit.y} (${frames.at(-1)})`);
     }
 
-    // base hurtboxes: crouch / air height follows the sprites (head box sits on top)
-    const fitTop = (boxes, frame, label) => {
-      const g = frame && spr.metrics[frame];
-      if (!g || !boxes?.length) return;
-      const top = W(g.box[1]);
-      const curTop = Math.min(...boxes.map((b) => b.y));
-      const d = top - curTop;
-      if (Math.abs(d) < 3) return;
-      // move the top box up/down and stretch the box below it to keep the stack closed
-      const sorted = [...boxes].sort((a, b) => a.y - b.y);
-      sorted[0].y += d;
-      if (sorted[1]) {
-        const bottom = sorted[1].y + sorted[1].h;
-        sorted[1].y = sorted[0].y + sorted[0].h - 4;
-        sorted[1].h = bottom - sorted[1].y;
-      }
-      log.push(`hurtbox ${label} top ${curTop} → ${top} (${frame})`);
-    };
-    if (own('crouch')) fitTop(data.hurtboxes.crouch, spr.anims.crouch[0], 'crouch');
-    if (own('jump')) fitTop(data.hurtboxes.air, spr.anims.jump[0], 'air');
+    // base hurtboxes (stand / crouch / air) are gameplay rules, not art: never calibrated
 
     if (log.length) {
       console.log(`calibrate ${id}:\n  ${log.join('\n  ')}`);

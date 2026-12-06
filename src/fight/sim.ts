@@ -1,8 +1,9 @@
 import { Btn } from '../core/input';
 import { Rng } from '../core/rng';
 import { FIGHT } from './config';
+import { entityBox, makeEntity, zoneSpan, type Entity } from './entities';
 import { Fighter, moveTotal } from './fighter';
-import type { Box, CharData, MoveData, Strength } from './types';
+import type { Box, CharData, HitData, MoveData, SpawnData, Strength } from './types';
 
 export type Phase = 'intro' | 'fight' | 'ko' | 'timeover' | 'roundOver' | 'matchOver';
 
@@ -13,6 +14,8 @@ export type FightEvent =
   | { type: 'land'; side: 0 | 1; x: number; heavy: boolean }
   | { type: 'throw'; attacker: 0 | 1 }
   | { type: 'tech'; x: number; y: number }
+  | { type: 'super'; side: 0 | 1; move: string; name: string }
+  | { type: 'clash'; x: number; y: number }
   | { type: 'announce'; key: 'round' | 'fight' | 'ko' | 'perfect' | 'timeover' | 'draw'; round?: number; final?: boolean }
   | { type: 'ko'; loser: 0 | 1 | -1; x: number }
   | { type: 'roundWin'; winner: 0 | 1 | -1; perfect: boolean }
@@ -31,6 +34,8 @@ export interface FrameInfo {
 export interface SimOptions {
   training?: boolean;
   seed?: number;
+  /** classic motion inputs for specials (236 + punch = forward special, 214 + punch = back special) */
+  proInputs?: boolean;
 }
 
 export class FightSim {
@@ -44,6 +49,12 @@ export class FightSim {
   timer = FIGHT.roundSeconds * FIGHT.fps;
   hitstop = 0;
   slowmo = 0;
+  /** super cinematic: everything is frozen while > 0 */
+  superFreeze = 0;
+  /** projectiles, zones, falling objects, planes */
+  entities: Entity[] = [];
+  private nextEntity = 1;
+  readonly proInputs: boolean;
   events: FightEvent[] = [];
   matchWinner: 0 | 1 | -1 | null = null;
   /** training helpers */
@@ -56,6 +67,7 @@ export class FightSim {
     this.f = [new Fighter(p1, 0), new Fighter(p2, 1)];
     this.rng = new Rng(opts.seed ?? 1);
     this.training = !!opts.training;
+    this.proInputs = !!opts.proInputs;
     this.startRound();
     if (this.training) {
       this.phase = 'fight';
@@ -72,7 +84,8 @@ export class FightSim {
     this.f[0].resetForRound(mid - g, 1);
     this.f[1].resetForRound(mid + g, -1);
     this.timer = FIGHT.roundSeconds * FIGHT.fps;
-    this.hitstop = this.slowmo = 0;
+    this.hitstop = this.slowmo = this.superFreeze = 0;
+    this.entities = [];
     this.phase = 'intro';
     this.phaseT = 0;
   }
@@ -88,11 +101,15 @@ export class FightSim {
   step(in0: number, in1: number): void {
     this.events = [];
     this.frame++;
-    const frozen = this.hitstop > 0;
+    const frozen = this.hitstop > 0 || this.superFreeze > 0;
     const en = this.controlsEnabled;
     this.f[0].input.push(en ? in0 : 0, frozen);
     this.f[1].input.push(en ? in1 : 0, frozen);
 
+    if (this.superFreeze > 0) {
+      this.superFreeze--;
+      return;
+    }
     if (this.hitstop > 0) {
       this.hitstop--;
       return;
@@ -114,7 +131,9 @@ export class FightSim {
     this.separate();
     this.updateFacing(a, b);
     this.updateFacing(b, a);
+    this.updateEntities();
     this.resolveHits();
+    this.resolveEntityHits();
     this.trackAdvantage();
     this.updatePhase();
     if (this.infiniteMeter) for (const f of this.f) f.meter = FIGHT.meterMax;
@@ -137,6 +156,7 @@ export class FightSim {
           me.vx = 0;
           if (m.velocity) for (const v of m.velocity) if (me.mf >= v.f[0] && me.mf <= v.f[1]) me.vx = v.x * me.facing;
         }
+        if (m.spawn) for (const sp of m.spawn) if (me.mf === sp.f) this.spawn(me, opp, sp);
         if (m.throw && me.mf === m.startup) this.tryThrow(me, opp);
         if (me.state !== 'attack') return;
         if (me.mf === m.startup + m.active && me.contact === null) {
@@ -171,7 +191,7 @@ export class FightSim {
           me.airAttacked = false;
           me.crouching = false;
           me.vy = me.data.jump.vy;
-          me.vx = me.jumpDir === 0 ? 0 : (me.jumpDir > 0 ? me.data.jump.vxF : me.data.jump.vxB) * me.facing;
+          me.vx = me.jumpDir === 0 ? 0 : (me.jumpDir > 0 ? me.data.jump.vxF : me.data.jump.vxB) * me.facing * this.slowFactor(me);
         }
         break;
       case 'land':
@@ -229,6 +249,11 @@ export class FightSim {
     me.vx = 0;
 
     if (en) {
+      const sp = this.specialInput(me, true, true);
+      if (sp) {
+        this.startSpecial(me, sp);
+        return;
+      }
       const btn = me.input.bufferedAttack(FIGHT.inputBuffer);
       if (btn) {
         me.input.consume(btn);
@@ -257,12 +282,12 @@ export class FightSim {
     me.crouching = false;
     if (dir === 6) {
       me.setState('walkF');
-      me.vx = me.data.walkF * me.facing;
+      me.vx = me.data.walkF * me.facing * this.slowFactor(me);
     } else if (dir === 4) {
       if (threatened) me.setState('block');
       else {
         me.setState('walkB');
-        me.vx = -me.data.walkB * me.facing;
+        me.vx = -me.data.walkB * me.facing * this.slowFactor(me);
       }
     } else me.setState('idle');
   }
@@ -280,6 +305,11 @@ export class FightSim {
     const m = me.move!;
     if (me.airborne || (me.contact !== 'hit' && me.contact !== 'block')) return false;
     if (me.mf > m.startup + m.active - 1 + FIGHT.cancelLate) return false;
+    const sp = this.specialInput(me, m.cancel.includes('special'), m.cancel.includes('super'));
+    if (sp) {
+      this.startSpecial(me, sp);
+      return true;
+    }
     const btn = me.input.bufferedAttack(FIGHT.inputBuffer);
     if (!btn) return false;
     const id = (me.holdingDown ? 'c_' : 's_') + btnKey(btn);
@@ -288,6 +318,171 @@ export class FightSim {
     me.startMove(me.data.moves[id]);
     this.step1(me);
     return true;
+  }
+
+  // ------------------------------------------------------------------ specials / super
+
+  /**
+   * Special or super requested this frame? Easy mode: special button + direction. Super button +
+   * enough meter. With proInputs also motions + punch. Returns the move (input consumed) or null.
+   */
+  private specialInput(me: Fighter, allowSpecial: boolean, allowSuper: boolean): MoveData | null {
+    const d = me.data;
+    const buf = FIGHT.inputBuffer;
+    if (allowSuper && d.super && me.input.pressedWithin(Btn.SU, buf)) {
+      const m = d.moves[d.super];
+      if (m && me.meter >= (m.cost ?? FIGHT.meterPerLevel) && this.canSpawn(me, m)) {
+        me.input.consume(Btn.SU);
+        return m;
+      }
+    }
+    if (!allowSpecial || !d.specials) return null;
+    let key = '';
+    let btn = 0;
+    if (me.input.pressedWithin(Btn.SP, buf)) {
+      const dir = me.dir();
+      key = dir <= 3 ? '2' : dir === 6 || dir === 9 ? '6' : dir === 4 || dir === 7 ? '4' : '5';
+      btn = Btn.SP;
+    } else if (this.proInputs) {
+      const punch = me.input.bufferedAttack(buf, [Btn.HP, Btn.LP]);
+      if (punch) {
+        const w = FIGHT.motionWindow;
+        if (me.input.motion([2, 3, 6], w, me.facing)) key = '6';
+        else if (me.input.motion([2, 1, 4], w, me.facing)) key = '4';
+        else if (me.input.motion([2, 5, 2], w, me.facing)) key = '2';
+        btn = punch;
+      }
+    }
+    if (!key) return null;
+    const m = d.moves[d.specials[key] ?? d.specials['5'] ?? ''];
+    if (!m || !this.canSpawn(me, m)) return null;
+    me.input.consume(btn);
+    return m;
+  }
+
+  private startSpecial(me: Fighter, m: MoveData): void {
+    if (m.super) {
+      me.meter -= m.cost ?? FIGHT.meterPerLevel;
+      this.superFreeze = FIGHT.superFreeze;
+      me.invuln = m.invuln ?? 0;
+      this.events.push({ type: 'super', side: me.side, move: m.id, name: m.nameHe ?? m.id });
+    }
+    me.startMove(m);
+    me.crouching = false;
+    this.step1(me);
+  }
+
+  /** A move whose objects are at their limit (one question mark on screen) can't be started. */
+  private canSpawn(me: Fighter, m: MoveData): boolean {
+    for (const s of m.spawn ?? []) {
+      if (!s.limit) continue;
+      const n = this.entities.filter((e) => !e.done && e.owner === me.side && e.sprite === s.sprite).length;
+      if (n >= s.limit) return false;
+    }
+    return true;
+  }
+
+  private spawn(me: Fighter, opp: Fighter, s: SpawnData): void {
+    const x = s.target ? opp.x + opp.vx * (s.lead ?? 0) + s.x * me.facing : me.x + s.x * me.facing;
+    this.addEntity(s, me.side, me.facing, x, s.target ? s.y : me.y + s.y);
+  }
+
+  private addEntity(s: SpawnData, owner: 0 | 1, facing: 1 | -1, x: number, y: number): void {
+    const cx = s.kind === 'faller' && s.target ? Math.max(s.w / 2, Math.min(FIGHT.stage.width - s.w / 2, x)) : x;
+    this.entities.push(makeEntity(this.nextEntity++, s, owner, facing, cx, y));
+  }
+
+  /** Movement factor for a fighter standing on an opponent's zone (the scroll). */
+  private slowFactor(me: Fighter): number {
+    let k = 1;
+    if (me.airborne) return k;
+    for (const e of this.entities) {
+      if (e.kind !== 'zone' || e.done || e.owner === me.side) continue;
+      const [a, b] = zoneSpan(e);
+      if (me.x >= a && me.x <= b) k = Math.min(k, e.slow);
+    }
+    return k;
+  }
+
+  private updateEntities(): void {
+    const W = FIGHT.stage.width;
+    for (const e of this.entities) {
+      if (e.done) continue;
+      e.t++;
+      switch (e.kind) {
+        case 'projectile':
+          e.x += e.vx;
+          e.y += e.vy;
+          if (e.x < -200 || e.x > W + 200) e.done = true;
+          break;
+        case 'zone':
+          e.len = Math.min(e.w, (e.w * e.t) / e.grow);
+          break;
+        case 'faller':
+          if (e.landedAt < 0) {
+            e.vy += e.gravity;
+            e.x += e.vx;
+            e.y += e.vy;
+            if (e.y + e.h / 2 >= 0) {
+              e.y = -e.h / 2;
+              e.vy = e.vx = 0;
+              e.landedAt = e.t;
+              this.events.push({ type: 'land', side: e.owner, x: e.x, heavy: true });
+            }
+          } else if (e.t - e.landedAt >= e.linger) e.done = true;
+          break;
+        case 'plane': {
+          e.x += e.vx;
+          const dr = e.drops;
+          if (dr) {
+            const opp = this.f[1 - e.owner];
+            while (e.dropped < dr.count && e.t >= dr.first + e.dropped * dr.every) {
+              // thrown from the plane, aimed to land on the opponent: solve the fall time, set vx
+              const target = opp.x + (this.rng.next() - 0.5) * dr.spread;
+              const s = dr.spawn;
+              const g = s.gravity ?? 0;
+              const v0 = s.vy ?? 0;
+              const dist = -(e.y + s.h / 2);
+              const T = g > 0 ? (-v0 + Math.sqrt(v0 * v0 + 2 * g * dist)) / g : dist / Math.max(1, v0);
+              this.addEntity(s, e.owner, e.facing, e.x, e.y);
+              const part = this.entities[this.entities.length - 1];
+              part.vx = (target - part.x) / Math.max(1, T);
+              e.dropped++;
+            }
+          }
+          break;
+        }
+      }
+      if (e.t >= e.life) e.done = true;
+    }
+    // projectiles of both sides cancel each other out
+    const live = this.entities.filter((e) => e.kind === 'projectile' && !e.done && !e.spent);
+    for (const p of live)
+      for (const q of live) {
+        if (p.owner >= q.owner || p.done || q.done) continue;
+        const bp = entityBox(p);
+        const bq = entityBox(q);
+        if (bp && bq && overlap(bp, bq)) {
+          p.done = q.done = true;
+          this.events.push({ type: 'clash', x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+        }
+      }
+    if (this.entities.length > 32) this.entities = this.entities.filter((e) => !e.done);
+  }
+
+  private resolveEntityHits(): void {
+    for (const e of this.entities) {
+      const box = entityBox(e);
+      if (!box || !e.hit) continue;
+      const d = this.f[1 - e.owner];
+      const hh = d.hurtboxes(!!e.hit.ignoreJuggle).find((u) => overlap(box, u));
+      if (!hh) continue;
+      e.spent = true;
+      if (e.kind === 'projectile') e.done = true;
+      const away = e.kind === 'projectile' ? e.facing : d.x >= e.x ? 1 : -1;
+      this.applyHit(this.f[e.owner], d, hitMove(e.sprite, e.hit), intersect(box, hh), away);
+    }
+    this.entities = this.entities.filter((e) => !e.done);
   }
 
   // ------------------------------------------------------------------ physics
@@ -513,14 +708,16 @@ export class FightSim {
     return true;
   }
 
-  private applyHit(a: Fighter, d: Fighter, m: MoveData, box: Box): void {
-    const away = d.x >= a.x ? 1 : -1;
+  /** `fromObject`: push direction of a projectile / falling object hit (the attacker's own move is untouched). */
+  private applyHit(a: Fighter, d: Fighter, m: MoveData, box: Box, fromObject?: 1 | -1): void {
+    const body = fromObject === undefined;
+    const away = fromObject ?? (d.x >= a.x ? 1 : -1);
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
     const baseStop = m.hitstop ?? FIGHT.hitstopByStrength[m.strength];
 
     if (this.canBlock(d, a, m)) {
-      a.contact = 'block';
+      if (body) a.contact = 'block';
       d.setState('block');
       d.stun = m.blockstun;
       d.crouching = m.level === 'low' ? true : m.level === 'overhead' ? false : d.holdingDown;
@@ -530,11 +727,11 @@ export class FightSim {
       d.meter = Math.min(FIGHT.meterMax, d.meter + FIGHT.meter.blockDefender);
       this.hitstop = Math.max(this.hitstop, Math.round(baseStop * FIGHT.blockHitstopFactor));
       this.events.push({ type: 'block', x: cx, y: cy, strength: m.strength, attacker: a.side });
-      this.startAdvantage(a.side, m.id, m, 0, 'block');
+      if (body) this.startAdvantage(a.side, m.id, m, 0, 'block');
       return;
     }
 
-    a.contact = 'hit';
+    if (body) a.contact = 'hit';
     const continuing = d.inHitState;
     if (!continuing) {
       d.combo = 0;
@@ -570,7 +767,7 @@ export class FightSim {
     d.meter = Math.min(FIGHT.meterMax, d.meter + dmg * FIGHT.meter.damageTaken);
     this.hitstop = Math.max(this.hitstop, baseStop);
     this.events.push({ type: 'hit', x: cx, y: cy, strength: m.strength, attacker: a.side, damage: dmg, combo: d.combo });
-    this.startAdvantage(a.side, m.id, m, dmg, 'hit');
+    if (body) this.startAdvantage(a.side, m.id, m, dmg, 'hit');
   }
 
   // ------------------------------------------------------------------ training frame data
@@ -697,6 +894,11 @@ export class FightSim {
     this.phase = p;
     this.phaseT = 0;
   }
+}
+
+/** A projectile's hit as a MoveData, so blocking, damage and stun share one code path. */
+function hitMove(id: string, h: HitData): MoveData {
+  return { id, anim: '', startup: 0, active: 0, recovery: 0, hitboxes: [], cancel: [], ...h };
 }
 
 function btnKey(b: number): string {

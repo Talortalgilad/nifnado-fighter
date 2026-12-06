@@ -59,7 +59,7 @@ export class MenuScene extends Phaser.Scene {
     });
     this.select(0);
 
-    ptext(this, W / 2, H - 30, 'שחקן 1: WASD · אגרוף U/I · בעיטה J/K      שחקן 2: חצים · Num4/Num5 · Num1/Num2      Esc: תפריט', { size: 20, color: '#ffffffaa', strokePx: 0 })
+    ptext(this, W / 2, H - 30, 'שחקן 1: WASD · אגרוף U/I · בעיטה J/K · מיוחד L · סופר O      שחקן 2: חצים · Num4/5 · Num1/2 · Num3 · Num6', { size: 20, color: '#ffffffaa', strokePx: 0 })
       .setOrigin(0.5);
 
     const kb = this.input.keyboard;

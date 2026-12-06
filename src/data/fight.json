@@ -62,5 +62,6 @@
     "hurtShort": 12,
     "limbFrom": 20,
     "hurtPadY": 4
-  }
+  },
+  "superFreeze": 50
 }

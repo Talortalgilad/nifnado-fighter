@@ -155,7 +155,8 @@ export class Fighter {
     return this.world(this.airborne ? p.air : this.crouching ? p.crouch : p.stand);
   }
 
-  hurtboxes(): Box[] {
+  /** ignoreJuggle: super hits can still connect on a juggled opponent */
+  hurtboxes(ignoreJuggle = false): Box[] {
     if (this.invuln > 0 || this.health <= 0) return [];
     switch (this.state) {
       case 'knockdown':
@@ -164,7 +165,7 @@ export class Fighter {
       case 'thrown':
         return [];
       case 'airHit':
-        if (this.juggle >= FIGHT.juggleLimit) return [];
+        if (this.juggle >= FIGHT.juggleLimit && !ignoreJuggle) return [];
         break;
     }
     const hb = this.data.hurtboxes;
