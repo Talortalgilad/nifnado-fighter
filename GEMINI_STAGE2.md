@@ -1,35 +1,25 @@
 # תמונות מג'מיני לשלב 2: יוני וטל
 
-כל תמונה: **1024×1024**, רקע שקוף (או ירוק אחיד `#00FF00`), מבט מהצד, **פונה ימינה**, גוף מלא, רגליים על אותו קו בתחתית, הדמות כ-80% מהגובה.
+כל תמונה: **ריבועית** (1024 או 2048, PNG / JPG / WebP), רקע שקוף (או ירוק אחיד `#00FF00`), מבט מהצד, **פונה ימינה**, גוף מלא, רגליים על אותו קו בתחתית, הדמות כ-80% מהגובה.
 בתחילת כל פרומפט מדביקים את בלוק ה-**Pixel Style** שלמטה (הוא מחליף את בלוק ה-Style מ-SPEC.md סעיף 13).
 
 ## סגנון: פיקסל-ארט ארקייד שנות ה-90
 
-> ⚠️ **טיוטה.** הפרומפט שלך לא הודבק בהודעה (נשאר `[להדביק כאן...]`). כתבתי טיוטה לפי מה שתיארת; תדביק את שלך במקום הבלוק הזה ואני אעדכן.
+הפרומפט של טל (סופי):
 
 ```
-Pixel Style: high-quality 1990s arcade fighting game sprite, hand-crafted pixel art look
-(like a 16-bit / CPS-era arcade cabinet, but original character design).
-Clean, readable silhouette; bold dark outline around the whole figure;
-flat color areas with 2-3 shading steps per material, hard cel-shading, no soft gradients,
-no blur, no anti-aliasing, no painterly texture, no photorealism.
-Strong, saturated but limited palette (about 24-32 colors for the whole character).
-Side view, character facing RIGHT, full body visible head to toe, feet planted on the same
-flat baseline near the bottom of the image, character about 80% of the image height.
-Likeness: keep the face, hairstyle, beard and body shape of the person in the reference photos,
-slightly exaggerated arcade proportions (bigger hands and head), friendly caricature.
-Background: solid pure green #00FF00 (or transparent), no floor, no shadow, no text, no frame.
-Square 1024x1024.
+HD pixel art fighting game sprite, 90s arcade style (Street Fighter III / King of Fighters quality), detailed shading, crisp dark outlines, full body, side view facing right, character centered with feet near the bottom, solid pure green background #00FF00, square 1:1, exactly ONE figure in the image, no ghosts, no duplicates, no text, no shadow on the ground.
 ```
 
 **חשוב:** לא צריך שג'מיני ייצר "פיקסלים אמיתיים". ה-pipeline מקטין, מנקה ומכמת לבד. מה שחשוב זה צללית ברורה, צבעים שטוחים ומעט גוונים, וקו מתאר. תמונה "חלקה" מדי (גרדיאנטים, ברק) תצא מלוכלכת אחרי הכימות.
 
 ### איך מכניסים את התמונות
-1. שומרים בשמות שבטבלאות למטה, בתיקייה `assets/chars/<id>/` (למשל `assets/chars/yoni/idle_01.png`).
+1. שומרים בשמות שבטבלאות למטה, בתיקייה `assets/chars/<id>/` (למשל `assets/chars/yoni/idle_01.png` או `.jpg`). כל גודל ריבועי מתקבל; תמונה לא ריבועית מרופדת לריבוע עם אזהרה.
 2. `npm run assets:check` בודק מה חסר, גדלים שגויים ורקעים לא נקיים.
-3. `npm run assets:build` (או `npm run assets:build yoni`) מנקה רקע, מיישר לקו רגליים, מקטין לגובה דמות של 160px, מכמת ל-32 צבעים בפלטה קבועה ללוחם ובונה אטלס ל-`public/sprites/`. תצוגה מקדימה מוגדלת ×4 נוצרת ב-`assets/build/<id>/`.
+3. `npm run assets:build` (או `npm run assets:build yoni`) מנקה רקע (כולל שוליים ירוקים ורעש JPG), משאיר רק את הדמות הראשית (מוחק "רוחות רפאים" ועותקים),  מיישר לקו רגליים, מקטין לגובה דמות של 160px, מכמת ל-32 צבעים בפלטה קבועה ללוחם ובונה אטלס ל-`public/sprites/`. תצוגה מקדימה מוגדלת ×4 נוצרת ב-`assets/build/<id>/`.
 4. הפלטה נקבעת מהתמונות בבנייה הראשונה ונשמרת ב-`assets/chars/<id>/palette.json`, כדי שכל פוזה שתתווסף אחר כך תשתמש באותם צבעים. כדי לחשב אותה מחדש: `npm run assets:build yoni -- --repalette`.
-5. פוזה שיצאה זזה מהקו אפשר לתקן ידנית ב-`assets/chars/<id>/offsets.json`: `{"kick_heavy_02": {"dx": -3, "dy": 0}}` (בפיקסלי ארט).
+5. אנימציה שעוד אין לה תמונות משתמשת בפוזה הקרובה (למשל הליכה ← עמידה), והפלט אומר מה הושאל.
+6. פוזה שיצאה זזה מהקו אפשר לתקן ידנית ב-`assets/chars/<id>/offsets.json`: `{"kick_heavy_02": {"dx": -3, "dy": 0}}` (בפיקסלי ארט).
 
 ## שלב א': דף דמות (2 תמונות, הכי חשוב)
 מעלים 2–4 תמונות של החבר ושולחים את פרומפט דף הדמות מהאפיון, עם:

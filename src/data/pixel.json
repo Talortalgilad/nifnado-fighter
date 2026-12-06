@@ -1,12 +1,26 @@
 {
-  "screen": { "width": 640, "height": 360 },
+  "screen": {
+    "width": 640,
+    "height": 360
+  },
   "fighterHeight": 160,
   "maxColors": 32,
   "previewUpscale": 4,
   "outline": false,
   "alphaThreshold": 128,
-  "chromaKey": { "minGreen": 90, "dominance": 45, "pureDominance": 110 },
+  "chromaKey": {
+    "minGreen": 90,
+    "dominance": 45,
+    "pureDominance": 110
+  },
   "referenceFrame": "idle_01",
-  "torsoBand": [0.45, 0.75],
-  "minTextPx": 10
+  "torsoBand": [
+    0.45,
+    0.75
+  ],
+  "minTextPx": 10,
+  "despillPx": 3,
+  "figureDilatePx": 3,
+  "figureSplitPx": 8,
+  "ghostRatio": 0.25
 }

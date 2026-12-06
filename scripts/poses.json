@@ -1,27 +1,184 @@
 {
-  "ids": ["yoni", "tal", "avi", "shahar", "sasson", "dirin", "roi", "mani"],
+  "ids": [
+    "yoni",
+    "tal",
+    "avi",
+    "shahar",
+    "sasson",
+    "dirin",
+    "roi",
+    "mani"
+  ],
   "anims": {
-    "idle": { "frames": 4, "min": 2 },
-    "walk": { "frames": 6, "min": 2 },
-    "crouch": { "frames": 1, "min": 1 },
-    "jump": { "frames": 3, "min": 1 },
-    "punch_light": { "frames": 3, "min": 2 },
-    "punch_heavy": { "frames": 4, "min": 2 },
-    "kick_light": { "frames": 3, "min": 2 },
-    "kick_heavy": { "frames": 4, "min": 2 },
-    "crouch_punch": { "frames": 2, "min": 0 },
-    "crouch_kick": { "frames": 2, "min": 0 },
-    "jump_kick": { "frames": 1, "min": 0 },
-    "block": { "frames": 1, "min": 1 },
-    "crouch_block": { "frames": 1, "min": 0 },
-    "hit": { "frames": 2, "min": 1 },
-    "knockdown": { "frames": 3, "min": 0 },
-    "special1": { "frames": 4, "min": 2 },
-    "special2": { "frames": 3, "min": 0 },
-    "special3": { "frames": 3, "min": 0 },
-    "super": { "frames": 4, "min": 0 },
-    "ko": { "frames": 1, "min": 1 },
-    "victory": { "frames": 2, "min": 1 }
+    "idle": {
+      "frames": 4,
+      "min": 2
+    },
+    "walk": {
+      "frames": 6,
+      "min": 2
+    },
+    "crouch": {
+      "frames": 1,
+      "min": 1
+    },
+    "jump": {
+      "frames": 3,
+      "min": 1
+    },
+    "punch_light": {
+      "frames": 3,
+      "min": 2
+    },
+    "punch_heavy": {
+      "frames": 4,
+      "min": 2
+    },
+    "kick_light": {
+      "frames": 3,
+      "min": 2
+    },
+    "kick_heavy": {
+      "frames": 4,
+      "min": 2
+    },
+    "crouch_punch": {
+      "frames": 2,
+      "min": 0
+    },
+    "crouch_kick": {
+      "frames": 2,
+      "min": 0
+    },
+    "jump_kick": {
+      "frames": 1,
+      "min": 0
+    },
+    "block": {
+      "frames": 1,
+      "min": 1
+    },
+    "crouch_block": {
+      "frames": 1,
+      "min": 0
+    },
+    "hit": {
+      "frames": 2,
+      "min": 1
+    },
+    "knockdown": {
+      "frames": 3,
+      "min": 0
+    },
+    "special1": {
+      "frames": 4,
+      "min": 2
+    },
+    "special2": {
+      "frames": 3,
+      "min": 0
+    },
+    "special3": {
+      "frames": 3,
+      "min": 0
+    },
+    "super": {
+      "frames": 4,
+      "min": 0
+    },
+    "ko": {
+      "frames": 1,
+      "min": 1
+    },
+    "victory": {
+      "frames": 2,
+      "min": 1
+    }
   },
-  "singles": { "portrait": true, "victory_art": false }
+  "singles": {
+    "portrait": true,
+    "victory_art": false
+  },
+  "fallback": {
+    "idle": [
+      "walk",
+      "block"
+    ],
+    "walk": [
+      "idle"
+    ],
+    "crouch": [
+      "crouch_block",
+      "idle"
+    ],
+    "jump": [
+      "jump_kick",
+      "idle"
+    ],
+    "punch_light": [
+      "punch_heavy",
+      "idle"
+    ],
+    "punch_heavy": [
+      "punch_light",
+      "idle"
+    ],
+    "kick_light": [
+      "kick_heavy",
+      "idle"
+    ],
+    "kick_heavy": [
+      "kick_light",
+      "idle"
+    ],
+    "crouch_punch": [
+      "punch_light",
+      "crouch"
+    ],
+    "crouch_kick": [
+      "kick_light",
+      "crouch"
+    ],
+    "jump_kick": [
+      "kick_heavy",
+      "kick_light",
+      "jump"
+    ],
+    "block": [
+      "idle"
+    ],
+    "crouch_block": [
+      "crouch",
+      "block"
+    ],
+    "hit": [
+      "idle"
+    ],
+    "knockdown": [
+      "ko",
+      "hit"
+    ],
+    "special1": [
+      "punch_heavy"
+    ],
+    "special2": [
+      "special1",
+      "punch_heavy"
+    ],
+    "special3": [
+      "special1",
+      "punch_heavy"
+    ],
+    "super": [
+      "special1",
+      "punch_heavy"
+    ],
+    "ko": [
+      "knockdown",
+      "hit"
+    ],
+    "victory": [
+      "idle"
+    ]
+  }
 }

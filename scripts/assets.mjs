@@ -5,7 +5,9 @@
  *   npm run assets:build [ids...]   Gemini PNGs -> pixel-art atlases in public/sprites
  *   flags: --repalette (rebuild a fighter's fixed palette)
  *
- * Steps per fighter: background removal (alpha or #00FF00 chroma key + despill),
+ * Input: any square image (Gemini gives 1024 or 2048), PNG / JPG / WebP. Non-square is padded and warned.
+ * Steps per fighter: background removal (alpha or #00FF00 chroma key + despill, JPG-noise tolerant),
+ * keep only the largest connected figure (drops Gemini's faded "ghost" copies),
  * one fixed scale per fighter (reference pose -> fighterHeight px), feet on one baseline,
  * horizontal anchor = torso centre, high-quality downscale, hard alpha, quantize to the
  * fighter's fixed palette (<= maxColors, saved to assets/chars/<id>/palette.json so every pose
@@ -29,6 +31,18 @@ const cmd = args[0];
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const only = args.slice(1).filter((a) => !a.startsWith('--'));
 
+const EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
+/** files in a fighter folder, by pose name (any supported extension) */
+const listImages = (dir) => {
+  const map = new Map();
+  if (!fs.existsSync(dir)) return map;
+  for (const f of fs.readdirSync(dir).sort()) {
+    const ext = path.extname(f).toLowerCase();
+    if (EXTS.includes(ext)) map.set(path.basename(f, path.extname(f)), path.join(dir, f));
+  }
+  return map;
+};
+
 const expected = (minimal) => {
   const list = [];
   for (const [anim, d] of Object.entries(POSES.anims)) {
@@ -44,8 +58,9 @@ async function check() {
   let problems = 0;
   for (const id of only.length ? only : POSES.ids) {
     const dir = path.join(SRC, id);
-    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.png')) : [];
-    const have = new Set(files.map((f) => f.replace(/\.png$/, '')));
+    const imgs = listImages(dir);
+    const files = [...imgs.keys()];
+    const have = new Set(files);
     const missMin = expected(true).filter((f) => !have.has(f));
     const missFull = expected(false).filter((f) => !have.has(f));
     const status = files.length === 0 ? 'אין תמונות' : missMin.length ? 'חסר בסט המינימלי' : missFull.length ? 'סט מינימלי מלא' : 'סט מלא ✓';
@@ -53,27 +68,28 @@ async function check() {
     if (files.length && missMin.length) console.log(`  חסר (מינימלי): ${missMin.join(', ')}`);
     if (files.length && !missMin.length && missFull.length) console.log(`  חסר (מלא): ${missFull.join(', ')}`);
     const known = new Set([...expected(false), 'sheet']);
-    for (const f of files) {
-      const name = f.replace(/\.png$/, '');
-      const meta = await sharp(path.join(dir, f)).metadata();
+    for (const name of files) {
+      const file = imgs.get(name);
+      const f = path.basename(file);
+      const meta = await sharp(file).metadata();
       const issues = [];
       if (!known.has(name)) issues.push('שם לא מוכר');
-      if (meta.width !== 1024 || meta.height !== 1024) issues.push(`גודל ${meta.width}×${meta.height} (צריך 1024×1024)`);
+      if (meta.width !== meta.height) issues.push(`לא ריבועי (${meta.width}×${meta.height}), ירופד לריבוע`);
       if (name !== 'sheet' && known.has(name)) {
-        const bg = await detectBackground(path.join(dir, f));
+        const bg = await detectBackground(file);
         if (bg === 'other') issues.push('רקע לא שקוף ולא ירוק #00FF00');
       }
       if (issues.length) {
         problems++;
         console.log(`  ⚠ ${f}: ${issues.join(' · ')}`);
-      }
+      } else console.log(`  ✓ ${f} (${meta.width}×${meta.height})`);
     }
   }
   console.log(problems ? `\n${problems} קבצים עם בעיות` : '\nאין בעיות בקבצים שקיימים');
 }
 
 async function detectBackground(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(file).rotate().ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   let transparent = 0;
   let green = 0;
@@ -94,11 +110,22 @@ async function detectBackground(file) {
 const isKey = (r, g, b, dom) => g >= CFG.chromaKey.minGreen && g - Math.max(r, b) >= dom;
 
 // ------------------------------------------------------------------ build
-async function loadClean(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const WORK = 1024; // every image is normalised to this square size after keying
+
+async function loadClean(file, name) {
+  const bg = await detectBackground(file);
+  let img = sharp(file).rotate().ensureAlpha();
+  const meta = await sharp(file).rotate().metadata();
+  if (meta.width !== meta.height) {
+    // pad to square with the background colour (or transparency)
+    const side = Math.max(meta.width, meta.height);
+    const fill = bg === 'alpha' ? { r: 0, g: 0, b: 0, alpha: 0 } : { r: 0, g: 255, b: 0, alpha: 1 };
+    const padX = side - meta.width, padY = side - meta.height;
+    img = sharp(await img.extend({ left: padX >> 1, right: padX - (padX >> 1), top: padY >> 1, bottom: padY - (padY >> 1), background: fill }).png().toBuffer());
+  }
+  const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   const px = new Uint8ClampedArray(data);
-  const bg = await detectBackground(file);
   if (bg !== 'alpha') {
     // flood-fill greenish pixels from the border (keeps green clothing that isn't touching the key),
     // then remove near-pure key pixels anywhere (holes between arm and body)
@@ -124,18 +151,175 @@ async function loadClean(file) {
       const i = p * 4;
       if (px[i + 3] && isKey(px[i], px[i + 1], px[i + 2], ck.pureDominance)) px[i + 3] = 0;
     }
-    // despill: green fringe next to removed pixels
-    for (let p = 0; p < w * h; p++) {
-      const i = p * 4;
-      if (!px[i + 3]) continue;
-      const m = Math.max(px[i], px[i + 2]);
-      if (px[i + 1] > m) {
-        const edge = [p - 1, p + 1, p - w, p + w].some((q) => q >= 0 && q < w * h && px[q * 4 + 3] === 0);
-        if (edge) px[i + 1] = m;
+    // despill: green fringe / JPG ringing within a few px of the removed background.
+    // distance (in px, scaled with resolution) to the nearest removed pixel, via repeated 4-neighbour passes
+    const ring = Math.max(2, Math.round((CFG.despillPx ?? 3) * (w / WORK)));
+    const dist = new Uint8Array(w * h).fill(255);
+    let front = [];
+    for (let p = 0; p < w * h; p++) if (!px[p * 4 + 3]) dist[p] = 0;
+    for (let p = 0; p < w * h; p++) if (dist[p] === 255 && [p - 1, p + 1, p - w, p + w].some((q) => q >= 0 && q < w * h && dist[q] === 0)) front.push(p);
+    for (let d = 1; d <= ring && front.length; d++) {
+      const next = [];
+      for (const p of front) {
+        if (dist[p] !== 255) continue;
+        dist[p] = d;
+        const i = p * 4;
+        const m = Math.max(px[i], px[i + 2]);
+        if (px[i + 1] > m) {
+          // a strongly green fringe pixel that is also dark/desaturated green noise: drop it on the outer ring
+          if (d === 1 && isKey(px[i], px[i + 1], px[i + 2], CFG.chromaKey.dominance * 0.6)) px[i + 3] = 0;
+          else px[i + 1] = m;
+        }
+        for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < w * h && dist[q] === 255) next.push(q);
       }
+      front = next;
     }
   }
-  return { px, w, h };
+  // normalise to WORK x WORK
+  let out = px, ow = w, oh = h;
+  if (w !== WORK) {
+    out = new Uint8ClampedArray(await sharp(Buffer.from(px), { raw: { width: w, height: h, channels: 4 } }).resize(WORK, WORK, { kernel: 'lanczos3' }).raw().toBuffer());
+    ow = oh = WORK;
+  }
+  const kept = largestFigure(out, ow, oh, name ?? path.basename(file));
+  return { px: kept, w: ow, h: oh };
+}
+
+/**
+ * Keep only the main figure: threshold alpha, dilate the mask a few px (so a fist or a motion line
+ * separated by a thin gap stays attached), take the largest 8-connected component, fill its holes,
+ * and clear every pixel outside it. Gemini sometimes adds faded "ghost" copies of the character.
+ */
+/** square dilation of a 0/1 mask by radius r (separable) */
+function dilate(src, w, h, r) {
+  const tmp = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let run = -1e9;
+    for (let x = 0; x < w; x++) if (src[y * w + x]) (run = x), (tmp[y * w + x] = 1);
+      else if (x - run <= r) tmp[y * w + x] = 1;
+    run = 1e9;
+    for (let x = w - 1; x >= 0; x--) if (src[y * w + x]) run = x;
+      else if (run - x <= r) tmp[y * w + x] = 1;
+  }
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    let run = -1e9;
+    for (let y = 0; y < h; y++) if (tmp[y * w + x]) (run = y), (out[y * w + x] = 1);
+      else if (y - run <= r) out[y * w + x] = 1;
+    run = 1e9;
+    for (let y = h - 1; y >= 0; y--) if (tmp[y * w + x]) run = y;
+      else if (run - y <= r) out[y * w + x] = 1;
+  }
+  return out;
+}
+
+function largestFigure(px, w, h, label) {
+  const N = w * h;
+  const r = CFG.figureDilatePx ?? 3;
+  const solid = new Uint8Array(N);
+  for (let p = 0; p < N; p++) solid[p] = px[p * 4 + 3] > 64 ? 1 : 0;
+  const mask = dilate(solid, w, h, r);
+  // components (8-connected), sized by real opaque pixels
+  const comp = new Int32Array(N).fill(-1);
+  const sizes = [];
+  const stack = [];
+  for (let s = 0; s < N; s++) {
+    if (!mask[s] || comp[s] >= 0) continue;
+    const id = sizes.length;
+    let size = 0;
+    comp[s] = id;
+    stack.push(s);
+    while (stack.length) {
+      const p = stack.pop();
+      size += solid[p];
+      const x = p % w, y = (p / w) | 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const q = yy * w + xx;
+          if (mask[q] && comp[q] < 0) {
+            comp[q] = id;
+            stack.push(q);
+          }
+        }
+    }
+    sizes.push(size);
+  }
+  if (!sizes.length) return px;
+  const order = sizes.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]);
+  const main = order[0][1];
+  const removed = order.slice(1).reduce((a, [s]) => a + s, 0);
+  if (order[1] && order[1][0] > order[0][0] * 0.15)
+    console.log(`  ⚠ ${label}: נמצאה דמות נוספת גדולה (${Math.round((order[1][0] / order[0][0]) * 100)}% מהראשית), נמחקה. כדאי לבדוק בתצוגה`);
+  else if (removed > 50) console.log(`  · ${label}: נוקו ${removed} פיקסלים מחוץ לדמות`);
+  // touching ghosts: shrink the figure so thin contacts (a ghost's fist on the body) break apart,
+  // find the big bodies, then hand every pixel back to the nearest body (geodesic, inside the mask)
+  const E = CFG.figureSplitPx ?? 8;
+  const inMain = new Uint8Array(N);
+  for (let p = 0; p < N; p++) inMain[p] = comp[p] === main && solid[p] ? 1 : 0;
+  const notMain = new Uint8Array(N);
+  for (let p = 0; p < N; p++) notMain[p] = inMain[p] ? 0 : 1;
+  const core = dilate(notMain, w, h, E);
+  for (let p = 0; p < N; p++) core[p] = core[p] ? 0 : 1;
+  const seedOf = new Int32Array(N).fill(-1);
+  const seedSize = [];
+  for (let s0 = 0; s0 < N; s0++) {
+    if (!core[s0] || seedOf[s0] >= 0) continue;
+    const id = seedSize.length;
+    let n = 0;
+    seedOf[s0] = id;
+    stack.push(s0);
+    while (stack.length) {
+      const p = stack.pop();
+      n++;
+      for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < N && core[q] && seedOf[q] < 0 && Math.abs((q % w) - (p % w)) <= 1) (seedOf[q] = id), stack.push(q);
+    }
+    seedSize.push(n);
+  }
+  const bigSeeds = seedSize.map((n, i) => [n, i]).sort((x, y) => y[0] - x[0]);
+  if (bigSeeds.length > 1 && bigSeeds[1][0] > bigSeeds[0][0] * (CFG.ghostRatio ?? 0.25)) {
+    const keepSeeds = new Set(bigSeeds.filter(([n]) => n > bigSeeds[0][0] * (CFG.ghostRatio ?? 0.25)).map(([, i]) => i));
+    const owner = new Int32Array(N).fill(-1);
+    let q0 = [];
+    for (let p = 0; p < N; p++) if (core[p] && keepSeeds.has(seedOf[p])) (owner[p] = seedOf[p]), q0.push(p);
+    while (q0.length) {
+      const next = [];
+      for (const p of q0)
+        for (const q of [p - 1, p + 1, p - w, p + w])
+          if (q >= 0 && q < N && inMain[q] && owner[q] < 0 && Math.abs((q % w) - (p % w)) <= 1) (owner[q] = owner[p]), next.push(q);
+      q0 = next;
+    }
+    const winner = bigSeeds[0][1];
+    let cut = 0;
+    for (let p = 0; p < N; p++)
+      if (inMain[p] && owner[p] !== winner) {
+        comp[p] = -2;
+        cut++;
+      }
+    console.log(`  ⚠ ${label}: נמצאה דמות נוספת שנוגעת בדמות (רוח רפאים?), הופרדה ונמחקה. כדאי לבדוק בתצוגה`);
+  }
+  // fill holes: everything not reachable from the border outside the main component belongs to it
+  const keep = new Uint8Array(N);
+  for (let p = 0; p < N; p++) keep[p] = comp[p] === main && solid[p] ? 1 : 0;
+  const region = dilate(keep, w, h, r);
+  const outside = new Uint8Array(N);
+  const st = [];
+  for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+  while (st.length) {
+    const p = st.pop();
+    if (outside[p] || region[p]) continue;
+    outside[p] = 1;
+    const x = p % w;
+    if (x > 0) st.push(p - 1);
+    if (x < w - 1) st.push(p + 1);
+    if (p >= w) st.push(p - w);
+    if (p < N - w) st.push(p + w);
+  }
+  const out = new Uint8ClampedArray(px);
+  for (let p = 0; p < N; p++) if (outside[p]) out[p * 4 + 3] = 0;
+  return out;
 }
 
 function bbox({ px, w, h }) {
@@ -223,14 +407,12 @@ const fromHex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 
 async function buildChar(id) {
   const dir = path.join(SRC, id);
+  const imgs = listImages(dir);
   const names = [];
   for (const n of expected(false)) {
-    if (n === 'victory_art' || n === 'portrait' || !fs.existsSync(path.join(dir, n + '.png'))) continue;
-    const meta = await sharp(path.join(dir, n + '.png')).metadata();
-    if (meta.width !== 1024 || meta.height !== 1024) {
-      console.log(`  ⚠ ${id}/${n}.png: ${meta.width}×${meta.height}, צריך 1024×1024 · מדלג`);
-      continue;
-    }
+    if (n === 'victory_art' || n === 'portrait' || !imgs.has(n)) continue;
+    const meta = await sharp(imgs.get(n)).metadata();
+    if (meta.width !== meta.height) console.log(`  ⚠ ${id}/${path.basename(imgs.get(n))}: לא ריבועי (${meta.width}×${meta.height}), מרפד לריבוע`);
     names.push(n);
   }
   if (!names.length) {
@@ -241,7 +423,7 @@ async function buildChar(id) {
   const refName = names.includes(CFG.referenceFrame) ? CFG.referenceFrame : names[0];
 
   // reference: one scale for every pose of this fighter
-  const ref = await loadClean(path.join(dir, refName + '.png'));
+  const ref = await loadClean(imgs.get(refName), `${id}/${refName}`);
   const rb = bbox(ref);
   const standH = rb.y1 - rb.y0 + 1;
   const scale = CFG.fighterHeight / standH;
@@ -252,7 +434,7 @@ async function buildChar(id) {
 
   const frames = [];
   for (const name of names) {
-    const img = name === refName ? ref : await loadClean(path.join(dir, name + '.png'));
+    const img = name === refName ? ref : await loadClean(imgs.get(name), `${id}/${name}`);
     const b = bbox(img);
     const off = offsets[name] ?? {};
     const ax = torsoCenter(img, b.y1, standH) + (off.dx ?? 0);
@@ -435,8 +617,28 @@ async function buildChar(id) {
     const m = n.match(/^(.*)_(\d\d)$/);
     if (m) (anims[m[1]] ??= []).push(n);
   }
+  // missing animations borrow the closest available pose until the real frames arrive
+  const borrowed = {};
+  const resolve = (anim, seen = new Set()) => {
+    if (anims[anim]) return anim;
+    if (seen.has(anim)) return null;
+    seen.add(anim);
+    for (const alt of POSES.fallback?.[anim] ?? []) {
+      const r = resolve(alt, seen);
+      if (r) return r;
+    }
+    return null;
+  };
+  for (const anim of Object.keys(POSES.anims)) {
+    if (anims[anim]) continue;
+    const src = resolve(anim);
+    borrowed[anim] = src ?? refName;
+  }
+  for (const [anim, src] of Object.entries(borrowed)) anims[anim] = src === refName ? [refName] : [...anims[src]];
   console.log(`${id}: ${frames.length} פריימים · סקייל ${scale.toFixed(3)} · ${palette.length} צבעים · אטלס ${ATLAS_W}×${ATLAS_H}`);
-  return { frames: names, anims, scale: 230 / CFG.fighterHeight };
+  if (Object.keys(borrowed).length)
+    console.log(`  אנימציות שחסרות ומשתמשות בפוזה הקרובה: ${Object.entries(borrowed).map(([a, s]) => `${a}←${s}`).join(', ')}`);
+  return { frames: names, anims, borrowed, scale: 230 / CFG.fighterHeight };
 }
 
 async function build() {
