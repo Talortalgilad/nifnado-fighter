@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "chars": {
+    "tal": {
+      "frames": [
+        "idle_01",
+        "idle_02",
+        "walk_02",
+        "crouch_01",
+        "jump_02",
+        "punch_light_02",
+        "punch_heavy_03",
+        "kick_light_02",
+        "kick_heavy_03",
+        "block_01",
+        "hit_01",
+        "knockdown_01",
+        "special1_02",
+        "victory_01"
+      ],
+      "anims": {
+        "idle": [
+          "idle_01",
+          "idle_02"
+        ],
+        "walk": [
+          "walk_02"
+        ],
+        "crouch": [
+          "crouch_01"
+        ],
+        "jump": [
+          "jump_02"
+        ],
+        "punch_light": [
+          "punch_light_02"
+        ],
+        "punch_heavy": [
+          "punch_heavy_03"
+        ],
+        "kick_light": [
+          "kick_light_02"
+        ],
+        "kick_heavy": [
+          "kick_heavy_03"
+        ],
+        "block": [
+          "block_01"
+        ],
+        "hit": [
+          "hit_01"
+        ],
+        "knockdown": [
+          "knockdown_01"
+        ],
+        "special1": [
+          "special1_02"
+        ],
+        "victory": [
+          "victory_01"
+        ],
+        "crouch_punch": [
+          "punch_light_02"
+        ],
+        "crouch_kick": [
+          "kick_light_02"
+        ],
+        "jump_kick": [
+          "kick_heavy_03"
+        ],
+        "crouch_block": [
+          "crouch_01"
+        ],
+        "special2": [
+          "special1_02"
+        ],
+        "special3": [
+          "special1_02"
+        ],
+        "super": [
+          "special1_02"
+        ],
+        "ko": [
+          "knockdown_01"
+        ]
+      },
+      "borrowed": {
+        "crouch_punch": "punch_light",
+        "crouch_kick": "kick_light",
+        "jump_kick": "kick_heavy",
+        "crouch_block": "crouch",
+        "special2": "special1",
+        "special3": "special1",
+        "super": "special1",
+        "ko": "knockdown"
+      },
+      "portrait": true,
+      "scale": 1.4375
+    }
+  }
+}

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 export interface SpriteManifest {
   version: number;
-  chars: Record<string, { frames: string[]; anims: Record<string, string[]>; scale: number }>;
+  chars: Record<string, { frames: string[]; anims: Record<string, string[]>; borrowed?: Record<string, string>; portrait?: boolean; scale: number }>;
 }
 
 /**
@@ -38,6 +38,7 @@ export class BootScene extends Phaser.Scene {
     const webp = document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
     for (const id of Object.keys(manifest.chars)) {
       this.load.atlas(`char-${id}`, `sprites/${id}/atlas.${webp ? 'webp' : 'png'}`, `sprites/${id}/atlas.json`);
+      if (manifest.chars[id].portrait) this.load.image(`portrait-${id}`, `sprites/${id}/portrait.png`);
     }
     this.registry.set('sprites', manifest);
     this.load.once('complete', () => this.scene.start('menu'));

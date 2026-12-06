@@ -4,7 +4,8 @@ import { SparringBot } from '../ai/SparringBot';
 import { FIGHT_ZOOM, FLOOR_Y, H, RES, W } from '../core/display';
 import { FixedStep } from '../core/loop';
 import { CHARS, FIGHT } from '../fight/config';
-import { drawBoxes, drawFighter, Effects } from '../fight/render';
+import { drawBoxes, drawFighter, drawShadow, Effects } from '../fight/render';
+import { FighterSprite } from '../fight/spriteRender';
 import { FightSim, type FightEvent } from '../fight/sim';
 import { KeyboardInput } from '../ui/KeyboardInput';
 import type { HudScene } from './HudScene';
@@ -29,9 +30,12 @@ export class FightScene extends Phaser.Scene {
   private kb!: KeyboardInput;
   private hud!: HudScene;
   private gFighters!: Phaser.GameObjects.Graphics;
+  private gPlaceholder!: Phaser.GameObjects.Graphics;
   private gFx!: Phaser.GameObjects.Graphics;
   private gBoxes!: Phaser.GameObjects.Graphics;
   private effects = new Effects();
+  /** per fighter: its pixel-art sprite, or null = placeholder figure */
+  private sprites: (FighterSprite | null)[] = [];
   private camX = FIGHT.stage.width / 2;
   private camY = H / 2;
 
@@ -53,7 +57,12 @@ export class FightScene extends Phaser.Scene {
     this.dummy.mode = 'stand';
     this.kb = new KeyboardInput(this);
     this.drawStage();
-    this.gFighters = this.add.graphics().setDepth(10);
+    this.gFighters = this.add.graphics().setDepth(9);
+    this.sprites = [this.cfg.p1, this.cfg.p2].map((id) => {
+      const data = FighterSprite.available(this, id);
+      return data ? new FighterSprite(this, id, data) : null;
+    });
+    this.gPlaceholder = this.add.graphics().setDepth(11);
     this.gFx = this.add.graphics().setDepth(20);
     this.gBoxes = this.add.graphics().setDepth(30);
     this.cameras.main.setZoom(RES);
@@ -172,10 +181,16 @@ export class FightScene extends Phaser.Scene {
     this.updateCamera(steps > 0 ? 0.18 : 0);
     const g = this.gFighters;
     g.clear();
+    this.gPlaceholder.clear();
     // the fighter who attacked last is drawn on top
     const [a, b] = this.sim.f;
     const order = b.state === 'attack' && a.state !== 'attack' ? [a, b] : [b, a];
-    for (const f of order) drawFighter(g, f);
+    for (const f of this.sim.f) drawShadow(g, f);
+    order.forEach((f, k) => {
+      const spr = this.sprites[this.sim.f.indexOf(f)];
+      if (spr) spr.update(f, 10 + k * 2);
+      else drawFighter(this.gPlaceholder.setDepth(10 + k * 2), f);
+    });
     this.gFx.clear();
     this.effects.draw(this.gFx);
     this.gBoxes.clear();

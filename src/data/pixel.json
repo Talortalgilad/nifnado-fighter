@@ -22,5 +22,6 @@
   "despillPx": 3,
   "figureDilatePx": 3,
   "figureSplitPx": 8,
-  "ghostRatio": 0.25
+  "ghostRatio": 0.25,
+  "portraitSize": 128
 }

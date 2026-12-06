@@ -1,0 +1,106 @@
+import Phaser from 'phaser';
+import { FLOOR_Y, WORLD_PER_PX } from '../core/display';
+import type { SpriteManifest } from '../scenes/BootScene';
+import { moveTotal, type Fighter } from './fighter';
+
+type CharSprites = SpriteManifest['chars'][string];
+
+/** sim state -> animation name (the manifest already resolves missing animations to the closest pose) */
+const STATE_ANIM: Record<string, string> = {
+  idle: 'idle',
+  walkF: 'walk',
+  walkB: 'walk',
+  crouch: 'crouch',
+  jumpSquat: 'crouch',
+  land: 'crouch',
+  jump: 'jump',
+  block: 'block',
+  hitstun: 'hit',
+  airHit: 'hit',
+  thrown: 'hit',
+  knockdown: 'knockdown',
+  getup: 'crouch',
+  ko: 'ko',
+  victory: 'victory',
+  throwing: 'punch_heavy',
+};
+/** move animations the pose list doesn't have (yet) */
+const MOVE_ALIAS: Record<string, string[]> = {
+  jump_punch: ['jump_kick', 'jump'],
+  throw: ['punch_heavy'],
+};
+/** game frames per image for looping animations */
+const LOOP_RATE: Record<string, number> = { idle: 14, walk: 8 };
+
+/**
+ * Draws a fighter from its pixel-art atlas, driven only by the simulation state
+ * (same contract as the placeholder renderer in render.ts).
+ */
+export class FighterSprite {
+  readonly img: Phaser.GameObjects.Image;
+  private key: string;
+
+  constructor(
+    scene: Phaser.Scene,
+    id: string,
+    private data: CharSprites,
+  ) {
+    this.key = `char-${id}`;
+    this.img = scene.add.image(0, 0, this.key, data.frames[0]).setScale(WORLD_PER_PX).setDepth(10);
+  }
+
+  static available(scene: Phaser.Scene, id: string): CharSprites | null {
+    const m = scene.registry.get('sprites') as SpriteManifest | undefined;
+    const c = m?.chars?.[id];
+    return c && scene.textures.exists(`char-${id}`) ? c : null;
+  }
+
+  private anim(name: string): string[] {
+    const a = this.data.anims;
+    if (a[name]?.length) return a[name];
+    for (const alt of MOVE_ALIAS[name] ?? []) if (a[alt]?.length) return a[alt];
+    return a.idle ?? [this.data.frames[0]];
+  }
+
+  private pick(f: Fighter): string {
+    const st = f.state;
+    if (st === 'attack' && f.move) {
+      const frames = this.anim(f.move.anim);
+      const m = f.move;
+      const activeEnd = m.startup + m.active - 1;
+      const n = frames.length;
+      if (n === 1) {
+        // a single "extended" pose: wind up from idle, hold through active and half the recovery
+        const show = f.mf >= Math.max(1, m.startup - 2) && f.mf <= activeEnd + Math.ceil(m.recovery / 2);
+        return show ? frames[0] : this.anim(f.crouching ? 'crouch' : 'idle')[0];
+      }
+      // several images: wind-up images over the startup, last image while active, back down in recovery
+      if (f.mf < m.startup) return frames[Math.min(n - 2, Math.floor(((f.mf - 1) / Math.max(1, m.startup - 1)) * (n - 1)))];
+      if (f.mf <= activeEnd) return frames[n - 1];
+      const t = (f.mf - activeEnd) / Math.max(1, moveTotal(m) - activeEnd);
+      return frames[Math.max(0, Math.round((1 - t) * (n - 1)))];
+    }
+    let name = STATE_ANIM[st] ?? 'idle';
+    if (st === 'block' && f.crouching) name = 'crouch_block';
+    if (st === 'hitstun' && f.crouching) name = 'crouch';
+    const frames = this.anim(name);
+    const rate = LOOP_RATE[name];
+    if (rate && frames.length > 1) return frames[Math.floor(f.sf / rate) % frames.length];
+    return frames[0];
+  }
+
+  update(f: Fighter, depth: number): void {
+    const img = this.img;
+    img.setFrame(this.pick(f), true, true);
+    img.setPosition(f.x, FLOOR_Y + f.y);
+    img.setFlipX(f.facing < 0);
+    img.setDepth(depth);
+    img.setAlpha(f.state === 'getup' && Math.floor(f.sf / 3) % 2 ? 0.55 : 1);
+    if (f.flash > 0) img.setTintFill(0xffffff);
+    else img.clearTint();
+  }
+
+  destroy(): void {
+    this.img.destroy();
+  }
+}

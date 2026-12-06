@@ -94,16 +94,17 @@ async function detectBackground(file) {
   let transparent = 0;
   let green = 0;
   let n = 0;
-  // sample the border
-  for (let x = 0; x < w; x += 4)
-    for (const y of [0, 1, h - 2, h - 1]) {
-      const i = (y * w + x) * 4;
-      n++;
-      if (data[i + 3] < 16) transparent++;
-      else if (isKey(data[i], data[i + 1], data[i + 2], CFG.chromaKey.dominance)) green++;
-    }
-  if (transparent / n > 0.6) return 'alpha';
-  if (green / n > 0.6) return 'green';
+  // sample all four edges (a close-up portrait covers the bottom edge, so no single edge decides)
+  const sample = (x, y) => {
+    const i = (y * w + x) * 4;
+    n++;
+    if (data[i + 3] < 16) transparent++;
+    else if (isKey(data[i], data[i + 1], data[i + 2], CFG.chromaKey.dominance)) green++;
+  };
+  for (let x = 0; x < w; x += 4) for (const y of [0, 1, h - 2, h - 1]) sample(x, y);
+  for (let y = 0; y < h; y += 4) for (const x of [0, 1, w - 2, w - 1]) sample(x, y);
+  if (transparent / n > 0.4) return 'alpha';
+  if (green / n > 0.4) return 'green';
   return 'other';
 }
 
@@ -341,7 +342,7 @@ function bbox({ px, w, h }) {
   return { x0, y0, x1, y1 };
 }
 
-function torsoCenter(img, feet, standH) {
+function torsoCenter(img, feet, standH, box) {
   const [a, b] = CFG.torsoBand;
   const yTop = Math.round(feet - standH * b);
   const yBot = Math.round(feet - standH * a);
@@ -354,7 +355,8 @@ function torsoCenter(img, feet, standH) {
         hist[x]++;
         n++;
       }
-  if (!n) return img.w / 2;
+  // lying poses (knockdown / ko) have nothing in the torso band: use the box centre
+  if (n < 200) return box ? (box.x0 + box.x1) / 2 : img.w / 2;
   let acc = 0;
   for (let x = 0; x < img.w; x++) {
     acc += hist[x];
@@ -437,7 +439,7 @@ async function buildChar(id) {
     const img = name === refName ? ref : await loadClean(imgs.get(name), `${id}/${name}`);
     const b = bbox(img);
     const off = offsets[name] ?? {};
-    const ax = torsoCenter(img, b.y1, standH) + (off.dx ?? 0);
+    const ax = torsoCenter(img, b.y1, standH, b) + (off.dx ?? 0);
     const feet = b.y1 + (off.dy ?? 0);
     // source window that maps onto the FW x FH frame
     const sw = FW / scale, sh = FH / scale;
@@ -520,6 +522,31 @@ async function buildChar(id) {
           }
         }
     }
+  }
+
+  // portrait (character select): its own framing, no baseline / height normalisation; same palette
+  let portrait = false;
+  if (imgs.has('portrait')) {
+    const P = CFG.portraitSize ?? 128;
+    const img = await loadClean(imgs.get('portrait'), `${id}/portrait`);
+    const pp = new Uint8ClampedArray(
+      await sharp(Buffer.from(img.px), { raw: { width: img.w, height: img.h, channels: 4 } }).resize(P, P, { kernel: 'lanczos3' }).raw().toBuffer(),
+    );
+    for (let i = 0; i < pp.length; i += 4) {
+      pp[i + 3] = pp[i + 3] >= CFG.alphaThreshold ? 255 : 0;
+      if (!pp[i + 3]) continue;
+      const c = nearest(pp[i], pp[i + 1], pp[i + 2]);
+      pp[i] = c[0];
+      pp[i + 1] = c[1];
+      pp[i + 2] = c[2];
+    }
+    const pdir = path.join(OUT, id);
+    fs.mkdirSync(pdir, { recursive: true });
+    const praw = { raw: { width: P, height: P, channels: 4 } };
+    await sharp(Buffer.from(pp), praw).png({ palette: true, colours: 256, effort: 10 }).toFile(path.join(pdir, 'portrait.png'));
+    fs.mkdirSync(path.join(PREVIEW, id), { recursive: true });
+    await sharp(Buffer.from(pp), praw).resize(P * CFG.previewUpscale, P * CFG.previewUpscale, { kernel: 'nearest' }).png().toFile(path.join(PREVIEW, id, `portrait_x${CFG.previewUpscale}.png`));
+    portrait = true;
   }
 
   // trim each frame, pack rows (shelf packer)
@@ -638,7 +665,7 @@ async function buildChar(id) {
   console.log(`${id}: ${frames.length} פריימים · סקייל ${scale.toFixed(3)} · ${palette.length} צבעים · אטלס ${ATLAS_W}×${ATLAS_H}`);
   if (Object.keys(borrowed).length)
     console.log(`  אנימציות שחסרות ומשתמשות בפוזה הקרובה: ${Object.entries(borrowed).map(([a, s]) => `${a}←${s}`).join(', ')}`);
-  return { frames: names, anims, borrowed, scale: 230 / CFG.fighterHeight };
+  return { frames: names, anims, borrowed, portrait, scale: 230 / CFG.fighterHeight };
 }
 
 async function build() {

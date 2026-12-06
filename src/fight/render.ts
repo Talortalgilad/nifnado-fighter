@@ -140,8 +140,6 @@ export function drawFighter(g: Phaser.GameObjects.Graphics, f: Fighter, tint?: n
   }
 
   // ---- shadow
-  const h = Math.min(1, -f.y / 300);
-  if (tint === undefined) g.fillStyle(0x000000, 0.35 * (1 - h * 0.6)).fillEllipse(f.x, FLOOR_Y + 4, (w + 50) * (1 - h * 0.4), 18 * (1 - h * 0.4));
 
   const backC = shade(pants, 0.75);
   const hip: P = { x: 0, y: hipY };
@@ -225,6 +223,13 @@ export function drawFighter(g: Phaser.GameObjects.Graphics, f: Fighter, tint?: n
 
   // white hit flash: the same figure redrawn as a white silhouette
   if (f.flash > 0) drawFighter(g, f, 0xffffff);
+}
+
+/** Floor shadow, shrinking with jump height (also used under sprite fighters). */
+export function drawShadow(g: Phaser.GameObjects.Graphics, f: Fighter): void {
+  const h = Math.min(1, -f.y / 300);
+  const w = f.state === 'knockdown' || f.state === 'ko' ? f.data.width * 3 : f.data.width + 50;
+  g.fillStyle(0x000000, 0.35 * (1 - h * 0.6)).fillEllipse(f.x, FLOOR_Y + 4, w * (1 - h * 0.4), 18 * (1 - h * 0.4));
 }
 
 /** Training overlay: hitboxes red, hurtboxes cyan, pushbox yellow outline. */
