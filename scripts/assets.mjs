@@ -38,7 +38,8 @@ const listImages = (dir) => {
   if (!fs.existsSync(dir)) return map;
   for (const f of fs.readdirSync(dir).sort()) {
     const ext = path.extname(f).toLowerCase();
-    if (EXTS.includes(ext)) map.set(path.basename(f, path.extname(f)), path.join(dir, f));
+    // files starting with "_" are references for people (character sheets), never built
+    if (EXTS.includes(ext) && !f.startsWith('_')) map.set(path.basename(f, path.extname(f)), path.join(dir, f));
   }
   return map;
 };

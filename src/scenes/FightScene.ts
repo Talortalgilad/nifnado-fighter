@@ -172,6 +172,11 @@ export class FightScene extends Phaser.Scene {
         this.cameras.main.shake(420, 0.006);
         if (this.hud?.touch?.visible && navigator.vibrate) navigator.vibrate([30, 30, 60]);
         break;
+      case 'counter':
+        this.effects.block(ev.x, FLOOR_Y + ev.y, 'heavy');
+        this.stage.cheer(60);
+        this.cameras.main.flash(80, 255, 240, 200);
+        break;
       case 'clash':
         this.effects.block(ev.x, FLOOR_Y + ev.y, 'heavy');
         break;

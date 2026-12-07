@@ -112,6 +112,9 @@ export class HudScene extends Phaser.Scene {
       case 'super':
         this.superCinematic(ev.side, ev.name);
         break;
+      case 'counter':
+        this.showAnnounce(ev.name, false);
+        break;
       case 'ko':
         this.flash.setAlpha(0.85);
         this.tweens.add({ targets: this.flash, alpha: 0, duration: 450 });

@@ -30,6 +30,9 @@ export interface Entity {
   linger: number;
   drops?: SpawnData['drops'];
   dropped: number;
+  /** pillar: warning frames, then hitting frames */
+  delay: number;
+  active: number;
 }
 
 export function makeEntity(id: number, s: SpawnData, owner: 0 | 1, facing: 1 | -1, x: number, y: number): Entity {
@@ -58,6 +61,8 @@ export function makeEntity(id: number, s: SpawnData, owner: 0 | 1, facing: 1 | -
     linger: s.linger ?? 0,
     drops: s.drops,
     dropped: 0,
+    delay: s.delay ?? 0,
+    active: s.active ?? s.life,
   };
 }
 
@@ -65,7 +70,8 @@ export function makeEntity(id: number, s: SpawnData, owner: 0 | 1, facing: 1 | -
 export function entityBox(e: Entity): Box | null {
   if (e.done || e.spent || !e.hit) return null;
   if (e.kind === 'faller' && e.landedAt >= 0) return null;
-  if (e.kind === 'zone' || e.kind === 'plane') return null;
+  if (e.kind === 'zone' || e.kind === 'plane' || e.kind === 'menorah') return null;
+  if (e.kind === 'pillar' && (e.t < e.delay || e.t >= e.delay + e.active)) return null;
   return { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h };
 }
 

@@ -67,8 +67,9 @@ export class FighterSprite {
   private pick(f: Fighter): string {
     const st = f.state;
     if (st === 'attack' && f.move) {
-      const frames = this.anim(f.move.anim);
       const m = f.move;
+      const all = this.anim(m.anim);
+      const frames = m.frames ? m.frames.map((i) => all[Math.min(i, all.length - 1)]) : all;
       const activeEnd = m.startup + m.active - 1;
       const n = frames.length;
       if (n === 1) {

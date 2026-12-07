@@ -1,6 +1,393 @@
 {
   "version": 1,
   "chars": {
+    "yoni": {
+      "frames": [
+        "idle_01",
+        "walk_01",
+        "walk_02",
+        "walk_03",
+        "walk_04",
+        "crouch_01",
+        "jump_02",
+        "punch_light_02",
+        "punch_heavy_02",
+        "punch_heavy_03",
+        "kick_light_02",
+        "kick_heavy_03",
+        "block_01",
+        "hit_01",
+        "knockdown_01",
+        "special1_01",
+        "special1_02",
+        "special2_01",
+        "super_01",
+        "victory_01"
+      ],
+      "anims": {
+        "idle": [
+          "idle_01"
+        ],
+        "walk": [
+          "walk_01",
+          "walk_02",
+          "walk_03",
+          "walk_04"
+        ],
+        "crouch": [
+          "crouch_01"
+        ],
+        "jump": [
+          "jump_02"
+        ],
+        "punch_light": [
+          "punch_light_02"
+        ],
+        "punch_heavy": [
+          "punch_heavy_02",
+          "punch_heavy_03"
+        ],
+        "kick_light": [
+          "kick_light_02"
+        ],
+        "kick_heavy": [
+          "kick_heavy_03"
+        ],
+        "block": [
+          "block_01"
+        ],
+        "hit": [
+          "hit_01"
+        ],
+        "knockdown": [
+          "knockdown_01"
+        ],
+        "special1": [
+          "special1_01",
+          "special1_02"
+        ],
+        "special2": [
+          "special2_01"
+        ],
+        "super": [
+          "super_01"
+        ],
+        "victory": [
+          "victory_01"
+        ],
+        "crouch_punch": [
+          "crouch_01"
+        ],
+        "crouch_kick": [
+          "crouch_01"
+        ],
+        "jump_kick": [
+          "kick_heavy_03"
+        ],
+        "crouch_block": [
+          "crouch_01"
+        ],
+        "special3": [
+          "special1_01",
+          "special1_02"
+        ],
+        "ko": [
+          "knockdown_01"
+        ]
+      },
+      "borrowed": {
+        "crouch_punch": "crouch",
+        "crouch_kick": "crouch",
+        "jump_kick": "kick_heavy",
+        "crouch_block": "crouch",
+        "special3": "special1",
+        "ko": "knockdown"
+      },
+      "portrait": true,
+      "metrics": {
+        "idle_01": {
+          "box": [
+            -34,
+            -160,
+            40,
+            0
+          ],
+          "tip": [
+            32,
+            -131,
+            40,
+            -7
+          ]
+        },
+        "walk_01": {
+          "box": [
+            -42,
+            -163,
+            40,
+            0
+          ],
+          "tip": [
+            32,
+            -132,
+            40,
+            -6
+          ]
+        },
+        "walk_02": {
+          "box": [
+            -35,
+            -163,
+            52,
+            0
+          ],
+          "tip": [
+            44,
+            -25,
+            52,
+            -16
+          ]
+        },
+        "walk_03": {
+          "box": [
+            -49,
+            -163,
+            40,
+            0
+          ],
+          "tip": [
+            32,
+            -132,
+            40,
+            -6
+          ]
+        },
+        "walk_04": {
+          "box": [
+            -45,
+            -160,
+            40,
+            0
+          ],
+          "tip": [
+            32,
+            -130,
+            40,
+            -3
+          ]
+        },
+        "crouch_01": {
+          "box": [
+            -44,
+            -117,
+            33,
+            0
+          ],
+          "tip": [
+            25,
+            -91,
+            33,
+            -6
+          ]
+        },
+        "jump_02": {
+          "box": [
+            -27,
+            -112,
+            32,
+            0
+          ],
+          "tip": [
+            24,
+            -89,
+            32,
+            -29
+          ]
+        },
+        "punch_light_02": {
+          "box": [
+            -41,
+            -148,
+            65,
+            0
+          ],
+          "tip": [
+            57,
+            -123,
+            65,
+            -112
+          ]
+        },
+        "punch_heavy_02": {
+          "box": [
+            -56,
+            -144,
+            35,
+            0
+          ],
+          "tip": [
+            27,
+            -136,
+            35,
+            -86
+          ]
+        },
+        "punch_heavy_03": {
+          "box": [
+            -77,
+            -144,
+            78,
+            0
+          ],
+          "tip": [
+            70,
+            -110,
+            78,
+            -97
+          ]
+        },
+        "kick_light_02": {
+          "box": [
+            -43,
+            -162,
+            80,
+            0
+          ],
+          "tip": [
+            72,
+            -109,
+            80,
+            -82
+          ]
+        },
+        "kick_heavy_03": {
+          "box": [
+            -79,
+            -162,
+            91,
+            0
+          ],
+          "tip": [
+            83,
+            -139,
+            91,
+            -109
+          ]
+        },
+        "block_01": {
+          "box": [
+            -35,
+            -158,
+            38,
+            0
+          ],
+          "tip": [
+            30,
+            -120,
+            38,
+            -6
+          ]
+        },
+        "hit_01": {
+          "box": [
+            -51,
+            -163,
+            56,
+            0
+          ],
+          "tip": [
+            48,
+            -127,
+            56,
+            -111
+          ]
+        },
+        "knockdown_01": {
+          "box": [
+            -89,
+            -53,
+            89,
+            0
+          ],
+          "tip": [
+            81,
+            -48,
+            89,
+            -7
+          ]
+        },
+        "special1_01": {
+          "box": [
+            -35,
+            -163,
+            38,
+            0
+          ],
+          "tip": [
+            30,
+            -133,
+            38,
+            -6
+          ]
+        },
+        "special1_02": {
+          "box": [
+            -87,
+            -141,
+            78,
+            0
+          ],
+          "tip": [
+            70,
+            -123,
+            78,
+            -92
+          ]
+        },
+        "special2_01": {
+          "box": [
+            -38,
+            -163,
+            51,
+            0
+          ],
+          "tip": [
+            43,
+            -135,
+            51,
+            -109
+          ]
+        },
+        "super_01": {
+          "box": [
+            -54,
+            -174,
+            49,
+            0
+          ],
+          "tip": [
+            41,
+            -173,
+            49,
+            -153
+          ]
+        },
+        "victory_01": {
+          "box": [
+            -40,
+            -163,
+            36,
+            0
+          ],
+          "tip": [
+            28,
+            -114,
+            36,
+            -6
+          ]
+        }
+      },
+      "scale": 1.4375
+    },
     "tal": {
       "frames": [
         "idle_01",

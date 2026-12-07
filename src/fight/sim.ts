@@ -16,6 +16,7 @@ export type FightEvent =
   | { type: 'tech'; x: number; y: number }
   | { type: 'super'; side: 0 | 1; move: string; name: string }
   | { type: 'clash'; x: number; y: number }
+  | { type: 'counter'; side: 0 | 1; x: number; y: number; name: string }
   | { type: 'announce'; key: 'round' | 'fight' | 'ko' | 'perfect' | 'timeover' | 'draw'; round?: number; final?: boolean }
   | { type: 'ko'; loser: 0 | 1 | -1; x: number }
   | { type: 'roundWin'; winner: 0 | 1 | -1; perfect: boolean }
@@ -155,6 +156,11 @@ export class FightSim {
         if (!me.airborne) {
           me.vx = 0;
           if (m.velocity) for (const v of m.velocity) if (me.mf >= v.f[0] && me.mf <= v.f[1]) me.vx = v.x * me.facing;
+        }
+        if (m.hop && me.mf === m.hop.f && !me.airborne) {
+          me.airborne = true;
+          me.vy = m.hop.vy;
+          me.vx = m.hop.vx * me.facing;
         }
         if (m.spawn) for (const sp of m.spawn) if (me.mf === sp.f) this.spawn(me, opp, sp);
         if (m.throw && me.mf === m.startup) this.tryThrow(me, opp);
@@ -364,9 +370,9 @@ export class FightSim {
     if (m.super) {
       me.meter -= m.cost ?? FIGHT.meterPerLevel;
       this.superFreeze = FIGHT.superFreeze;
-      me.invuln = m.invuln ?? 0;
       this.events.push({ type: 'super', side: me.side, move: m.id, name: m.nameHe ?? m.id });
     }
+    me.invuln = m.invuln ?? 0;
     me.startMove(m);
     me.crouching = false;
     this.step1(me);
@@ -431,19 +437,28 @@ export class FightSim {
             }
           } else if (e.t - e.landedAt >= e.linger) e.done = true;
           break;
-        case 'plane': {
+        case 'plane':
+        case 'menorah': {
           e.x += e.vx;
           const dr = e.drops;
           if (dr) {
             const opp = this.f[1 - e.owner];
             while (e.dropped < dr.count && e.t >= dr.first + e.dropped * dr.every) {
-              // thrown from the plane, aimed to land on the opponent: solve the fall time, set vx
-              const target = opp.x + (this.rng.next() - 0.5) * dr.spread;
+              if (dr.spawn.kind === 'pillar') {
+                // a flame rises from the floor under the opponent
+                const x = opp.x + (this.rng.next() - 0.5) * dr.spread;
+                this.addEntity(dr.spawn, e.owner, e.facing, x, -dr.spawn.h / 2);
+                e.dropped++;
+                continue;
+              }
+              // thrown from the plane, aimed where the opponent will be when it lands: solve the fall time, set vx
               const s = dr.spawn;
               const g = s.gravity ?? 0;
               const v0 = s.vy ?? 0;
               const dist = -(e.y + s.h / 2);
               const T = g > 0 ? (-v0 + Math.sqrt(v0 * v0 + 2 * g * dist)) / g : dist / Math.max(1, v0);
+              const ahead = Math.max(0, Math.min(W, opp.x + opp.vx * T * 0.8));
+              const target = ahead + (this.rng.next() - 0.5) * dr.spread;
               this.addEntity(s, e.owner, e.facing, e.x, e.y);
               const part = this.entities[this.entities.length - 1];
               part.vx = (target - part.x) / Math.max(1, T);
@@ -477,6 +492,15 @@ export class FightSim {
       const d = this.f[1 - e.owner];
       const hh = d.hurtboxes(!!e.hit.ignoreJuggle).find((u) => overlap(box, u));
       if (!hh) continue;
+      if (e.kind === 'projectile' && this.counterActive(d)) {
+        // "זה לא סותר!": the projectile goes back to whoever threw it
+        e.owner = d.side;
+        e.facing = (e.facing * -1) as 1 | -1;
+        e.vx = -e.vx;
+        e.t = 0;
+        this.startCounter(d, e.x, e.y);
+        continue;
+      }
       e.spent = true;
       if (e.kind === 'projectile') e.done = true;
       const away = e.kind === 'projectile' ? e.facing : d.x >= e.x ? 1 : -1;
@@ -513,6 +537,11 @@ export class FightSim {
       else me.setState('knockdown');
       me.crouching = false;
       this.events.push({ type: 'land', side: me.side, x: me.x, heavy: true });
+      return;
+    }
+    if (me.state === 'attack' && me.move?.hop) {
+      // a rising move lands and finishes its recovery on the ground (it stays punishable)
+      this.events.push({ type: 'land', side: me.side, x: me.x, heavy: false });
       return;
     }
     if (me.state === 'attack' || me.state === 'jump') {
@@ -698,6 +727,26 @@ export class FightSim {
     for (const p of pending) this.applyHit(p.a, p.d, p.m, p.box);
   }
 
+  /** Is this fighter in the catching window of a counter stance? */
+  private counterActive(d: Fighter): boolean {
+    const c = d.state === 'attack' ? d.move?.counter : undefined;
+    return !!c && d.mf >= c.f[0] && d.mf <= c.f[1];
+  }
+
+  /** Switch a countering fighter to the answering move; returns it. */
+  private startCounter(d: Fighter, x: number, y: number): MoveData | null {
+    const c = d.move!.counter!;
+    const name = d.move!.nameHe ?? d.move!.id;
+    const t = d.data.moves[c.then] ?? null;
+    if (t) {
+      d.startMove(t);
+      d.mf = 1;
+    }
+    this.hitstop = Math.max(this.hitstop, t?.hitstop ?? 12);
+    this.events.push({ type: 'counter', side: d.side, x, y, name });
+    return t;
+  }
+
   private canBlock(d: Fighter, a: Fighter, m: MoveData): boolean {
     if (d.airborne) return false;
     const ok = ['idle', 'walkF', 'walkB', 'crouch', 'block', 'land'].includes(d.state);
@@ -715,6 +764,17 @@ export class FightSim {
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
     const baseStop = m.hitstop ?? FIGHT.hitstopByStrength[m.strength];
+
+    if (body && !m.throw && this.counterActive(d)) {
+      // counter stance: no damage, the hit is answered at once
+      a.contact = 'block';
+      const t = this.startCounter(d, cx, cy);
+      if (t) {
+        const hb = a.hurtboxes()[0] ?? { x: a.x - 20, y: a.y - 150, w: 40, h: 60 };
+        this.applyHit(d, a, t, hb);
+      }
+      return;
+    }
 
     if (this.canBlock(d, a, m)) {
       if (body) a.contact = 'block';

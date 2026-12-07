@@ -53,6 +53,15 @@ export interface MoveData {
   spawn?: SpawnData[];
   /** hitboxes/hurtboxes are left alone by `npm run calibrate` */
   fit?: boolean;
+  /** visual: which images of the animation to use (indices), when the move borrows part of one */
+  frames?: number[];
+  /** leaves the ground on move frame `f` (a rising punch) */
+  hop?: { f: number; vy: number; vx: number };
+  /**
+   * counter stance: a body hit landing on move frames f[0]..f[1] does no damage and is answered at once
+   * with move `then` (its hit lands on the attacker); a projectile is sent back to its owner instead
+   */
+  counter?: { f: [number, number]; then: string };
 }
 
 /** What an object's hit does (same meaning as the fields of MoveData). */
@@ -72,7 +81,7 @@ export interface HitData {
   ignoreJuggle?: boolean;
 }
 
-export type EntityKind = 'projectile' | 'zone' | 'faller' | 'plane';
+export type EntityKind = 'projectile' | 'zone' | 'faller' | 'plane' | 'menorah' | 'pillar';
 
 /** An object spawned by a move: projectile, floor zone, falling object, or a plane that drops fallers. */
 export interface SpawnData {
@@ -101,7 +110,10 @@ export interface SpawnData {
   slow?: number;
   /** most objects with this sprite one fighter may own at a time (the move is refused past it) */
   limit?: number;
-  /** plane: drops `count` objects every `every` frames, starting at frame `first` */
+  /** pillar: frames of warning glow before it can hit; it hits during `active` frames after that */
+  delay?: number;
+  active?: number;
+  /** plane / menorah: drops `count` objects every `every` frames, starting at frame `first` (pillars rise under the opponent) */
   drops?: { first: number; every: number; count: number; spread: number; spawn: SpawnData };
   hit?: HitData;
 }

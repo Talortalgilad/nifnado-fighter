@@ -14,7 +14,20 @@ const SIZES: Record<string, [number, number]> = {
   crate: [62, 62],
   part: [22, 22],
   plane: [176, 56],
+  flame: [40, 30],
+  menorah: [88, 78],
 };
+
+/** hanukkiah geometry in texture px: candle wick tops (8 candles, then the shamash) */
+const MENORAH_WICKS: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  for (let i = 0; i < 8; i++) {
+    const x = i < 4 ? 6 + i * 9 : 47 + (i - 4) * 9;
+    out.push([x + 1, 13]);
+  }
+  out.push([44, 5]);
+  return out;
+})();
 
 function paint(scene: Phaser.Scene, key: string, w: number, h: number, draw: Painter): void {
   if (scene.textures.exists(key)) return;
@@ -56,7 +69,57 @@ function maskText(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: n
     }
 }
 
+/** Candle flame lying on its side (moving right): white core, yellow, orange, dark red edge. */
+function paintFlame(px: (x: number, y: number, c: string) => void, phase: number): void {
+  const W = 40, H = 30, cy = 15;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      // teardrop: round head at the front (right), tail flickering behind
+      const hx = 30, r = 11;
+      const dy = y - cy - Math.sin(x * 0.45 + phase) * (1 - x / W) * 3;
+      const head = Math.hypot(x - hx, dy) / r;
+      const tail = x < hx ? Math.abs(dy) / (r * (0.25 + 0.75 * (x / hx) ** 1.4)) : 9;
+      const d = Math.min(head, tail);
+      if (d > 1) continue;
+      px(x, y, d > 0.86 ? '#8a1c0a' : d > 0.66 ? '#ff6a1a' : d > 0.38 ? '#ffc93a' : '#fff8d8');
+    }
+}
+
 export function makeEntityTextures(scene: Phaser.Scene): void {
+  // Yoni's candle flame ("להבת הנר"), two flicker frames
+  paint(scene, 'fx-flame', ...SIZES.flame, (px) => paintFlame(px, 0));
+  paint(scene, 'fx-flame-b', ...SIZES.flame, (px) => paintFlame(px, 2.2));
+
+  // hanukkiah: 8 candles in a row, the shamash raised in the middle (the flames are drawn live)
+  paint(scene, 'fx-menorah', ...SIZES.menorah, (px, ctx) => {
+    const gold = '#e0a92e', lite = '#ffe08a', dark = '#7a4e10';
+    const rect = (x: number, y: number, w: number, h: number, c: string) => ((ctx.fillStyle = c), ctx.fillRect(x, y, w, h));
+    // base and stem
+    rect(28, 70, 32, 6, dark);
+    rect(30, 69, 28, 5, gold);
+    rect(30, 69, 28, 1, lite);
+    rect(42, 26, 5, 44, gold);
+    rect(42, 26, 1, 44, lite);
+    rect(46, 26, 1, 44, dark);
+    // arms: a bar, with cups
+    rect(4, 36, 80, 4, gold);
+    rect(4, 36, 80, 1, lite);
+    rect(4, 39, 80, 1, dark);
+    for (const [wx] of MENORAH_WICKS.slice(0, 8)) {
+      rect(wx - 3, 27, 6, 9, gold); // arm up to the cup
+      rect(wx - 3, 27, 1, 9, lite);
+      rect(wx - 4, 25, 8, 3, dark); // cup
+      rect(wx - 2, 15, 4, 10, '#f4f1e8'); // candle
+      rect(wx + 1, 15, 1, 10, '#c9c2b0');
+      px(wx, 14, '#2b2b2b'); // wick
+    }
+    // shamash
+    rect(41, 17, 7, 9, dark);
+    rect(43, 7, 4, 10, '#f4f1e8');
+    rect(46, 7, 1, 10, '#c9c2b0');
+    px(44, 6, '#2b2b2b');
+  });
+
   // giant glowing question mark ("תוכיח!")
   paint(scene, 'fx-question', ...SIZES.question, (_px, ctx) => {
     maskText(ctx, '?', 22, 28, 50, '#ffe14d', '#5a2a00');
@@ -165,17 +228,21 @@ export function makeEntityTextures(scene: Phaser.Scene): void {
 export class EntityView {
   private imgs = new Map<number, Phaser.GameObjects.Image>();
   private g: Phaser.GameObjects.Graphics;
+  /** in front of the fighters: flame pillars, candle flames on the hanukkiah */
+  private gf: Phaser.GameObjects.Graphics;
   private tick = 0;
 
   constructor(private scene: Phaser.Scene) {
     makeEntityTextures(scene);
     this.g = scene.add.graphics().setDepth(8);
+    this.gf = scene.add.graphics().setDepth(14);
   }
 
   render(entities: Entity[]): void {
     this.tick++;
     const g = this.g;
     g.clear();
+    this.gf.clear();
     const seen = new Set<number>();
     const k = WORLD_PER_PX;
     const snap = (v: number) => Math.round(v / k) * k;
@@ -195,19 +262,28 @@ export class EntityView {
         g.fillStyle(0x7d6a48, 1).fillRect(snap(roll - k), snap(y - 4 * k), 2 * k, 2 * k);
         continue;
       }
+      if (e.kind === 'pillar') {
+        this.pillar(e);
+        continue;
+      }
       seen.add(e.id);
       let img = this.imgs.get(e.id);
       if (!img) {
-        img = this.scene.add.image(0, 0, `fx-${e.sprite}`).setScale(k).setDepth(e.kind === 'plane' ? 7 : 15);
+        img = this.scene.add.image(0, 0, `fx-${e.sprite}`).setScale(k).setDepth(e.kind === 'plane' ? 7 : e.kind === 'menorah' ? 8.5 : 15);
+        if (e.kind === 'menorah') img.setOrigin(0.5, 1);
         this.imgs.set(e.id, img);
       }
       img.setPosition(snap(e.x), snap(FLOOR_Y + e.y));
       img.setFlipX(e.facing < 0);
+      // two-frame flicker when a "-b" texture exists
+      const alt = `fx-${e.sprite}-b`;
+      if (this.scene.textures.exists(alt)) img.setTexture(this.tick % 8 < 4 ? `fx-${e.sprite}` : alt);
+      if (e.kind === 'menorah') this.menorahFlames(e, img);
       if (e.kind === 'projectile') {
         // glow flicker
         if (this.tick % 6 < 3) img.setTint(0xfff6c0);
         else img.clearTint();
-        g.fillStyle(0xffe14d, 0.18).fillCircle(snap(e.x), snap(FLOOR_Y + e.y), 34 * k);
+        g.fillStyle(e.sprite === 'flame' ? 0xff8a2a : 0xffe14d, 0.18).fillCircle(snap(e.x), snap(FLOOR_Y + e.y), (e.sprite === 'flame' ? 24 : 34) * k);
       }
       if (e.kind === 'faller' && e.landedAt < 0) {
         // shadow growing on the floor where it will land
@@ -223,7 +299,69 @@ export class EntityView {
       }
   }
 
+  /** The shamash burns from the start; one candle more lights with every flame that rises. */
+  private menorahFlames(e: Entity, img: Phaser.GameObjects.Image): void {
+    const k = WORLD_PER_PX;
+    const [tw, th] = SIZES.menorah;
+    const left = img.x - (tw * k) / 2;
+    const top = img.y - th * k;
+    const lit = Math.min(8, e.dropped);
+    // candles light from the right (Hebrew order), the shamash first
+    const order = [8, 7, 6, 5, 4, 3, 2, 1, 0];
+    const fade = e.t > e.life - 20 ? (e.life - e.t) / 20 : 1;
+    for (let n = 0; n <= lit; n++) {
+      const i = order[n];
+      const [wx, wy] = MENORAH_WICKS[i];
+      const x = e.facing > 0 ? wx : tw - 1 - wx;
+      const fl = (this.tick + i * 3) % 6 < 3 ? 1 : 0;
+      const fx = left + x * k;
+      const fy = top + wy * k;
+      this.gf.fillStyle(0xff7a1a, 0.9 * fade).fillRect(fx - k, fy - (5 + fl) * k, 3 * k, (5 + fl) * k);
+      this.gf.fillStyle(0xffe066, fade).fillRect(fx, fy - (4 + fl) * k, k, (3 + fl) * k);
+      this.gf.fillStyle(0xffc040, 0.18 * fade).fillCircle(fx + k / 2, fy - 3 * k, 7 * k);
+    }
+  }
+
+  /** A column of fire rising from the floor: a glowing warning, then the flame, then it dies down. */
+  private pillar(e: Entity): void {
+    const k = WORLD_PER_PX;
+    const snap = (v: number) => Math.round(v / k) * k;
+    const g = this.gf;
+    const x = snap(e.x);
+    const floor = FLOOR_Y;
+    if (e.t < e.delay) {
+      const r = (6 + (e.t / e.delay) * 18) * k;
+      g.fillStyle(0xff6a1a, 0.35 + 0.3 * (this.tick % 4 < 2 ? 1 : 0)).fillEllipse(x, floor, r * 2.2, r * 0.6);
+      g.fillStyle(0xfff0a0, 0.8).fillRect(x - k, floor - 2 * k, 2 * k, 2 * k);
+      return;
+    }
+    const t = e.t - e.delay;
+    const grow = Math.min(1, (t + 1) / 4);
+    const die = e.t > e.delay + e.active ? Math.max(0, 1 - (e.t - e.delay - e.active) / Math.max(1, e.life - e.delay - e.active)) : 1;
+    const h = e.h * grow * (0.4 + 0.6 * die);
+    const w = e.w * (0.6 + 0.4 * die);
+    const bands: [number, number, number][] = [
+      [1, 0x8a1c0a, 1],
+      [0.8, 0xff5a14, 0.95],
+      [0.55, 0xffc93a, 1],
+      [0.28, 0xfff8d8, 1],
+    ];
+    for (const [f, c, a] of bands) {
+      const bw = w * f;
+      // jagged edges: each art-px row wobbles
+      for (let y = 0; y < h; y += 2 * k) {
+        const taper = 1 - (y / h) ** 2;
+        const wob = Math.sin((y / k) * 0.5 + this.tick * 0.9 + f * 5) * 2 * k;
+        const rw = snap(bw * taper + wob);
+        if (rw <= 0) continue;
+        g.fillStyle(c, a * die).fillRect(snap(x - rw / 2), snap(floor - y - 2 * k), rw, 2 * k);
+      }
+    }
+    g.fillStyle(0xff8a2a, 0.2 * die).fillEllipse(x, floor, w * 2.4, 14 * k);
+  }
+
   destroy(): void {
+    this.gf.destroy();
     for (const img of this.imgs.values()) img.destroy();
     this.imgs.clear();
     this.g.destroy();
