@@ -13,6 +13,7 @@
     "calibrate": "node scripts/calibrate.mjs"
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

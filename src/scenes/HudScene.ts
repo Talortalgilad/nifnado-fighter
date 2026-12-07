@@ -47,6 +47,8 @@ export class HudScene extends Phaser.Scene {
   private tButtons: Record<string, TButton> = {};
   private endPanel?: Phaser.GameObjects.Container;
   private frame = 0;
+  private ping?: PixelText;
+  private onlineNote?: PixelText;
 
   constructor() {
     super('hud');
@@ -88,6 +90,23 @@ export class HudScene extends Phaser.Scene {
     this.touch = new TouchControls(this);
     this.buildMenuButton();
     if (this.fight.mode === 'training') this.buildTraining();
+    if (this.fight.mode === 'online') {
+      this.ping = ptext(this, W - MARGIN, 104, ' ', { size: 20, color: '#ffffffcc', strokePx: 0, shadow: '#000000aa', align: 'right' }).setOrigin(1, 0).setDepth(44);
+      this.onlineNote = ptext(this, W / 2, H / 2 + 170, ' ', { size: 28, color: '#ffe066', strokePx: 0, shadow: '#000000aa' }).setOrigin(0.5).setDepth(73);
+    }
+  }
+
+  /** Online: small line under the end panel ("waiting for the other player"). */
+  setOnlineNote(text: string): void {
+    this.onlineNote?.setText(text);
+  }
+
+  /** Online: big message over everything (disconnect). */
+  showOnlineMessage(text: string): void {
+    const c = this.add.container(W / 2, H / 2).setDepth(90);
+    c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.7));
+    c.add(ptext(this, 0, -20, text, { size: 64, color: '#ffb3a8', stroke: '#3a0000', strokePx: 2 }).setOrigin(0.5));
+    c.add(ptext(this, 0, 60, 'חוזרים לתפריט...', { size: 28 }).setOrigin(0.5));
   }
 
   // ------------------------------------------------------------------ events
@@ -170,6 +189,12 @@ export class HudScene extends Phaser.Scene {
   update(): void {
     this.frame++;
     const sim = this.fight.sim;
+    const ses = this.fight.session;
+    if (ses && this.ping && this.frame % 15 === 0) {
+      const ms = Math.round(ses.rtt);
+      this.ping.setText(`פינג ${ms || '-'}ms`);
+      this.ping.setColor(ms < 90 ? '#9dff9d' : ms < 170 ? '#ffe066' : '#ff8a7a');
+    }
     const g = this.g;
     g.clear();
     sim.f.forEach((f, i) => {

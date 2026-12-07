@@ -1,0 +1,14 @@
+{
+  "inputDelay": 2,
+  "maxRollback": 8,
+  "checksumEvery": 60,
+  "pingEvery": 30,
+  "syncAhead": 2,
+  "syncSkipEvery": 4,
+  "maxInputsPerPacket": 60,
+  "disconnectMs": 5000,
+  "connectTimeoutMs": 15000,
+  "peerPrefix": "nifnado-fighter-",
+  "roomCodeLength": 5,
+  "roomCodeAlphabet": "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+}

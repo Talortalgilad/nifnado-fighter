@@ -11,12 +11,17 @@ import { Stage, STAGES } from '../fight/stage';
 import { FightSim, type FightEvent } from '../fight/sim';
 import { KeyboardInput } from '../ui/KeyboardInput';
 import type { HudScene } from './HudScene';
+import { RollbackSession } from '../net/rollback';
+import { online, type LobbyMsg } from '../net/online';
+import NET from '../data/net.json';
 
-export type FightMode = 'training' | 'versus' | 'bot';
+export type FightMode = 'training' | 'versus' | 'bot' | 'online';
 export interface FightSceneData {
   mode: FightMode;
   p1: string;
   p2: string;
+  /** online: both peers start from the same seed */
+  seed?: number;
   /** stage id (default: the living room) */
   stage?: string;
 }
@@ -46,6 +51,10 @@ export class FightScene extends Phaser.Scene {
   private dim!: Phaser.GameObjects.Rectangle;
   private camX = FIGHT.stage.width / 2;
   private camY = H / 2;
+  /** online play: rollback session (null offline) */
+  session: RollbackSession | null = null;
+  wantRematch = false;
+  private leaving = false;
 
   constructor() {
     super('fight');
@@ -58,7 +67,11 @@ export class FightScene extends Phaser.Scene {
 
   create(): void {
     const training = this.mode === 'training';
-    this.sim = new FightSim(CHARS[this.cfg.p1], CHARS[this.cfg.p2], { training, seed: (Date.now() & 0xffff) + 1 });
+    this.sim = new FightSim(CHARS[this.cfg.p1], CHARS[this.cfg.p2], { training, seed: this.cfg.seed ?? (Date.now() & 0xffff) + 1 });
+    this.session = null;
+    this.wantRematch = false;
+    this.leaving = false;
+    if (this.mode === 'online') this.startOnline();
     this.loop.reset();
     this.effects = new Effects();
     this.bot = new SparringBot();
@@ -110,18 +123,81 @@ export class FightScene extends Phaser.Scene {
   }
 
   exitToMenu(): void {
+    if (this.mode === 'online') online.close();
     this.scene.stop('hud');
     this.scene.start('menu');
   }
 
   rematch(): void {
+    if (this.mode === 'online') {
+      if (this.wantRematch) return;
+      this.wantRematch = true;
+      online.send({ t: 'rematch' });
+      this.hud?.setOnlineNote('מחכה שהחבר ילחץ ריוואנץ\'...');
+      this.maybeRestartOnline();
+      return;
+    }
     this.scene.stop('hud');
     this.scene.restart(this.cfg);
+  }
+
+  // ------------------------------------------------------------------ online
+
+  private startOnline(): void {
+    if (!online.active) {
+      this.time.delayedCall(0, () => this.scene.start('online', { error: 'closed' }));
+      return;
+    }
+    const s = new RollbackSession(this.sim, online.side, (m, r) => online.link?.send(m, r), () => performance.now(), { game: this.cfg.seed ?? 0 });
+    s.onDesync = (f, a, b) => console.warn(`[net] desync frame ${f}`, a.toString(16), b.toString(16));
+    this.session = s;
+    online.onNet = (m) => s.onMessage(m);
+    online.onLobby = (m) => this.onLobby(m);
+    online.onClose = () => this.disconnected();
+    (window as unknown as { __net?: unknown }).__net = { session: s, sim: this.sim };
+  }
+
+  private onLobby(m: LobbyMsg): void {
+    if (m.t === 'rematch') {
+      if (!this.wantRematch) this.hud?.setOnlineNote('החבר רוצה ריוואנץ\'!');
+      this.maybeRestartOnline();
+    } else if (m.t === 'start') online.startFight(this, m);
+  }
+
+  /** Both asked for a rematch: the host starts the next match (new seed, same fighters). */
+  private maybeRestartOnline(): void {
+    if (online.side !== 0 || !this.wantRematch || !online.theyWantRematch) return;
+    const m: LobbyMsg = { t: 'start', seed: (Math.random() * 0xffffff) | 1, p1: this.cfg.p1, p2: this.cfg.p2 };
+    online.send(m);
+    online.startFight(this, m);
+  }
+
+  private disconnected(): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.hud?.showOnlineMessage('השחקן השני התנתק');
+    online.reset();
+    this.time.delayedCall(2600, () => {
+      this.scene.stop('hud');
+      this.scene.start('menu');
+    });
   }
 
   update(_time: number, delta: number): void {
     const touch = this.hud?.touch ? this.hud.touch.poll() : 0;
     const steps = this.loop.advance(delta);
+    if (this.session) {
+      // online: the local player can use either keyboard layout or the touch controls
+      for (let i = 0; i < steps && !this.leaving; i++) {
+        const evs = this.session.tick(this.kb.bits(0) | this.kb.bits(1) | touch);
+        for (const ev of evs) this.onEvent(ev);
+      }
+      if (!this.leaving && performance.now() - this.session.lastRecv > NET.disconnectMs) this.disconnected();
+      this.effects.update(Math.max(1, steps));
+      this.stage.update(steps);
+      this.render(steps);
+      return;
+    }
     for (let i = 0; i < steps; i++) {
       const p1 = this.kb.bits(0) | touch;
       let p2: number;

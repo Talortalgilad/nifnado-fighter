@@ -11,6 +11,8 @@ export class MenuScene extends Phaser.Scene {
   private p2 = 1;
   private sel = 0;
   private items: { bg: Phaser.GameObjects.Rectangle; mode: FightMode }[] = [];
+  /** the join link (?room=CODE) is used once, on the first visit to the menu */
+  private static roomChecked = false;
   private pick: PixelText[] = [];
 
   constructor() {
@@ -18,6 +20,17 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    if (!MenuScene.roomChecked) {
+      MenuScene.roomChecked = true;
+      const url = new URL(location.href);
+      const room = url.searchParams.get('room');
+      if (room) {
+        url.searchParams.delete('room');
+        history.replaceState(null, '', url.toString());
+        this.scene.start('online', { join: room.toUpperCase().replace(/[^A-Z0-9]/g, '') });
+        return;
+      }
+    }
     this.items = [];
     this.pick = [];
     this.cameras.main.setZoom(RES).centerOn(W / 2, H / 2);
@@ -48,9 +61,10 @@ export class MenuScene extends Phaser.Scene {
       { label: 'אימון', mode: 'training' },
       { label: 'קרב מול בוט', mode: 'bot' },
       { label: '2 שחקנים (מקלדת)', mode: 'versus' },
+      { label: 'קרב אונליין', mode: 'online' },
     ];
     entries.forEach((e, i) => {
-      const y = 430 + i * 72;
+      const y = 410 + i * 66;
       const bg = this.add.rectangle(W / 2, y, 420, 58, 0x2a1d4a, 0.9).setStrokeStyle(3, 0xffd23a, 0.8).setInteractive({ useHandCursor: true });
       ptext(this, W / 2, y, e.label, { size: 32 }).setOrigin(0.5);
       bg.on('pointerover', () => this.select(i));
@@ -91,6 +105,10 @@ export class MenuScene extends Phaser.Scene {
 
   private go(mode: FightMode): void {
     tryFullscreen(this);
+    if (mode === 'online') {
+      this.scene.start('online');
+      return;
+    }
     this.scene.start('fight', { mode, p1: ROSTER[this.p1], p2: ROSTER[this.p2] });
   }
 }

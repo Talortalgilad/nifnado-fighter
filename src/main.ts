@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { H, RES, W } from './core/display';
 import { FightScene } from './scenes/FightScene';
 import { HudScene } from './scenes/HudScene';
+import { OnlineScene } from './scenes/OnlineScene';
 import { MenuScene } from './scenes/MenuScene';
 import { BootScene } from './scenes/BootScene';
 import { setupOrientation } from './core/orientation';
@@ -18,7 +19,7 @@ const game = new Phaser.Game({
   roundPixels: true,
   render: { antialias: false, pixelArt: true, roundPixels: true, powerPreference: 'high-performance' },
   fps: { target: 60, smoothStep: false },
-  scene: [BootScene, MenuScene, FightScene, HudScene],
+  scene: [BootScene, MenuScene, FightScene, HudScene, OnlineScene],
 });
 
 declare global {
