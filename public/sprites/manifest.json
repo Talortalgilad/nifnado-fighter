@@ -403,11 +403,15 @@
         "punch_heavy_03",
         "kick_light_02",
         "kick_heavy_03",
+        "crouch_punch_01",
         "crouch_kick_01",
+        "jump_kick_01",
         "block_01",
         "hit_01",
         "knockdown_01",
+        "special1_01",
         "special1_02",
+        "ko_01",
         "victory_01"
       ],
       "anims": {
@@ -440,8 +444,14 @@
         "kick_heavy": [
           "kick_heavy_03"
         ],
+        "crouch_punch": [
+          "crouch_punch_01"
+        ],
         "crouch_kick": [
           "crouch_kick_01"
+        ],
+        "jump_kick": [
+          "jump_kick_01"
         ],
         "block": [
           "block_01"
@@ -453,41 +463,36 @@
           "knockdown_01"
         ],
         "special1": [
+          "special1_01",
           "special1_02"
+        ],
+        "ko": [
+          "ko_01"
         ],
         "victory": [
           "victory_01"
-        ],
-        "crouch_punch": [
-          "crouch_01"
-        ],
-        "jump_kick": [
-          "kick_heavy_03"
         ],
         "crouch_block": [
           "crouch_01"
         ],
         "special2": [
+          "special1_01",
           "special1_02"
         ],
         "special3": [
+          "special1_01",
           "special1_02"
         ],
         "super": [
+          "special1_01",
           "special1_02"
-        ],
-        "ko": [
-          "knockdown_01"
         ]
       },
       "borrowed": {
-        "crouch_punch": "crouch",
-        "jump_kick": "kick_heavy",
         "crouch_block": "crouch",
         "special2": "special1",
         "special3": "special1",
-        "super": "special1",
-        "ko": "knockdown"
+        "super": "special1"
       },
       "portrait": true,
       "metrics": {
@@ -673,6 +678,20 @@
             -129
           ]
         },
+        "crouch_punch_01": {
+          "box": [
+            -52,
+            -124,
+            57,
+            0
+          ],
+          "tip": [
+            49,
+            -91,
+            57,
+            -79
+          ]
+        },
         "crouch_kick_01": {
           "box": [
             -62,
@@ -685,6 +704,20 @@
             -11,
             88,
             -2
+          ]
+        },
+        "jump_kick_01": {
+          "box": [
+            -33,
+            -105,
+            71,
+            0
+          ],
+          "tip": [
+            63,
+            -20,
+            71,
+            -7
           ]
         },
         "block_01": {
@@ -729,6 +762,20 @@
             -11
           ]
         },
+        "special1_01": {
+          "box": [
+            -37,
+            -157,
+            44,
+            0
+          ],
+          "tip": [
+            36,
+            -141,
+            44,
+            0
+          ]
+        },
         "special1_02": {
           "box": [
             -36,
@@ -741,6 +788,20 @@
             -130,
             87,
             -122
+          ]
+        },
+        "ko_01": {
+          "box": [
+            -26,
+            -93,
+            119,
+            0
+          ],
+          "tip": [
+            111,
+            -32,
+            119,
+            -23
           ]
         },
         "victory_01": {

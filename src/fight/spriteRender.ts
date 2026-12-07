@@ -86,6 +86,9 @@ export class FighterSprite {
       return this.anim(f.crouching ? 'crouch' : 'idle')[0];
     }
     let name = STATE_ANIM[st] ?? 'idle';
+    // KO: the falling pose while flying back, lying on the floor once landed
+    if (st === 'airHit' && f.health <= 0 && !this.data.borrowed?.ko) name = 'ko';
+    if (st === 'ko') name = this.data.borrowed?.ko ? 'ko' : 'knockdown';
     if (st === 'block' && f.crouching) name = 'crouch_block';
     if (st === 'hitstun' && f.crouching) name = 'crouch';
     const frames = this.anim(name);
