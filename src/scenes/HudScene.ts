@@ -49,6 +49,12 @@ export class HudScene extends Phaser.Scene {
   private frame = 0;
   private ping?: PixelText;
   private onlineNote?: PixelText;
+  /** online pause overlay (waiting for the other player / reconnecting / 3-2-1) */
+  private pauseBox?: Phaser.GameObjects.Container;
+  private pauseTitle?: PixelText;
+  private pauseSub?: PixelText;
+  private pauseBig?: PixelText;
+  private pauseBg?: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('hud');
@@ -59,6 +65,7 @@ export class HudScene extends Phaser.Scene {
     this.endPanel = undefined;
     this.tButtons = {};
     this.info = undefined;
+    this.pauseBox = undefined;
     this.names = [];
     this.comboText = [];
   }
@@ -101,10 +108,35 @@ export class HudScene extends Phaser.Scene {
     this.onlineNote?.setText(text);
   }
 
+  /** Online pause: dark screen, a title and a second line (seconds left), or a big 3-2-1. */
+  showPause(title: string, sub: string, countdown = false): void {
+    if (!this.pauseBox) {
+      // backdrop
+      this.pauseBg = this.add.graphics().setDepth(84);
+      const c = this.add.container(W / 2, H / 2).setDepth(85);
+      this.pauseTitle = ptext(this, 0, -60, ' ', { size: 64, color: '#fff4c2', stroke: '#3a2400', strokePx: 2 }).setOrigin(0.5);
+      this.pauseSub = ptext(this, 0, 40, ' ', { size: 56, color: '#ffe066', stroke: '#3a2400', strokePx: 2 }).setOrigin(0.5);
+      this.pauseBig = ptext(this, 0, -20, ' ', { size: 200, color: '#fff4c2', stroke: '#7a1e00', strokePx: 3 }).setOrigin(0.5);
+      c.add([this.pauseTitle, this.pauseSub, this.pauseBig]);
+      this.pauseBox = c;
+    }
+    this.pauseBox.setVisible(true);
+    this.pauseBg!.clear().fillStyle(0x000000, countdown ? 0.35 : 0.7).fillRect(0, 0, W, H).setVisible(true);
+    this.pauseTitle!.setText(countdown ? ' ' : title || ' ');
+    this.pauseSub!.setText(countdown ? ' ' : sub || ' ');
+    this.pauseBig!.setText(countdown ? sub : ' ');
+  }
+
+  hidePause(): void {
+    this.pauseBox?.setVisible(false);
+    this.pauseBg?.setVisible(false);
+  }
+
   /** Online: big message over everything (disconnect). */
   showOnlineMessage(text: string): void {
+    this.hidePause();
+    this.add.graphics().setDepth(89).fillStyle(0x000000, 0.7).fillRect(0, 0, W, H);
     const c = this.add.container(W / 2, H / 2).setDepth(90);
-    c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.7));
     c.add(ptext(this, 0, -20, text, { size: 64, color: '#ffb3a8', stroke: '#3a0000', strokePx: 2 }).setOrigin(0.5));
     c.add(ptext(this, 0, 60, 'חוזרים לתפריט...', { size: 28 }).setOrigin(0.5));
   }

@@ -4,6 +4,7 @@ import { CHARS } from '../src/fight/config';
 import { FightSim } from '../src/fight/sim';
 import { RollbackSession, type FastMsg, type SyncMsg } from '../src/net/rollback';
 import { randomPlayer } from './netstate.test';
+import { saveState } from '../src/net/state';
 
 type Msg = FastMsg | SyncMsg;
 declare const process: { stdout: { write(s: string): void } };
@@ -23,6 +24,7 @@ function pair(opts: { latency: number; jitter: number; loss: number; seed: numbe
   const s = [0, 1].map((i) => new RollbackSession(sims[i], i as 0 | 1, mkSend(i as 0 | 1), () => now)) as [RollbackSession, RollbackSession];
   const players = [randomPlayer(opts.seed + 1), randomPlayer(opts.seed + 2)];
   const startAt = [0, opts.startGap ?? 140];
+  const ctl = { paused: false };
   const step = () => {
     now += 1000 / 60;
     queue.sort((a, b) => a.at - b.at);
@@ -30,9 +32,9 @@ function pair(opts: { latency: number; jitter: number; loss: number; seed: numbe
       const q = queue.shift()!;
       s[q.to].onMessage(q.m);
     }
-    for (const i of [0, 1]) if (now >= startAt[i]) s[i].tick(players[i]());
+    if (!ctl.paused) for (const i of [0, 1]) if (now >= startAt[i]) s[i].tick(players[i]());
   };
-  return { s, sims, step, now: () => now };
+  return { s, sims, step, now: () => now, ctl };
 }
 
 describe('rollback netcode', () => {
@@ -63,5 +65,27 @@ describe('rollback netcode', () => {
     const d0 = s[0].stats.desyncs;
     for (let i = 0; i < 900; i++) step();
     expect(s[0].stats.desyncs).toBe(d0); // in sync again
+  });
+
+  it('pause mid-fight, then resume from the host state (as after a phone went to the background): no desync', () => {
+    const { s, sims, step, ctl } = pair({ latency: 80, jitter: 20, loss: 0.03, seed: 31 });
+    for (let i = 0; i < 900; i++) step();
+    // the guest froze: nothing is simulated on either side for 20 s; old packets are still in flight
+    ctl.paused = true;
+    for (let i = 0; i < 60 * 20; i++) step();
+    // the host sends its state with a new match id, both reset to it
+    const st = JSON.parse(JSON.stringify(saveState(sims[0])));
+    const f = s[0].frame;
+    s[0].reset(f, null, 999);
+    s[1].reset(f, st, 999);
+    // a late packet from before the pause must be ignored
+    s[1].onMessage({ t: 'i', g: 77, s: f, in: [0xff, 0xff, 0xff], ack: 0, fr: f, cf: 0, ch: 0 });
+    ctl.paused = false;
+    let n = 0;
+    while (n++ < 60 * 60 * 10 && (sims[0].matchWinner === null || sims[1].matchWinner === null)) step();
+    expect(sims[0].matchWinner).not.toBeNull();
+    expect(sims[0].matchWinner).toBe(sims[1].matchWinner);
+    expect(s[0].stats.desyncs + s[1].stats.desyncs).toBe(0);
+    expect(s[0].stats.checks).toBeGreaterThan(20);
   });
 });

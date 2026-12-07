@@ -47,7 +47,7 @@ export class RollbackSession {
   private remoteFrame = 0;
   rtt = 0;
   /** match id: packets from an earlier match (late after a rematch) are ignored */
-  readonly game: number;
+  game: number;
   private myChecks = new Map<number, number>();
   private theirChecks = new Map<number, number>();
   private hostStates = new Map<number, SimState>();
@@ -81,6 +81,39 @@ export class RollbackSession {
   /** Frames the local sim runs ahead of the last confirmed remote input. */
   get predicted(): number {
     return Math.max(0, this.frame - 1 - this.remoteContig);
+  }
+
+  /**
+   * Start over from frame `f` (after a pause): optionally load the host's state, forget every input
+   * and prediction, and take a new match id so packets from before the pause are ignored.
+   */
+  reset(f: number, st: SimState | null, game: number): void {
+    if (st) loadState(this.sim, st);
+    this.sim.events = [];
+    this.game = game;
+    this.frame = f;
+    this.local = [];
+    this.remote = [];
+    this.used = [];
+    for (let i = f; i < f + this.delay; i++) this.local[i] = 0;
+    // inputs before f are irrelevant now: mark them known so remoteContig starts at f - 1
+    this.remoteContig = f - 1;
+    this.remoteAck = f - 1;
+    this.remoteFrame = f;
+    this.snaps.clear();
+    this.rollbackFrom = Infinity;
+    this.myChecks.clear();
+    this.theirChecks.clear();
+    this.hostStates.clear();
+    this.lastCheck = Math.floor(f / NET.checksumEvery) * NET.checksumEvery;
+    this.lastSent = { f: -1, h: 0 };
+    this.syncSkip = 0;
+    this.lastRecv = this.now();
+  }
+
+  /** While paused: a ping keeps the connection (and `lastRecv`) alive without simulating. */
+  keepAlive(): void {
+    this.send({ t: 'p', ts: this.now() }, false);
   }
 
   // ------------------------------------------------------------------ receiving
@@ -165,7 +198,7 @@ export class RollbackSession {
     const r = this.remote[f];
     if (r !== undefined) return r;
     // prediction: the opponent keeps doing what he did last
-    return this.remoteContig >= 0 ? this.remote[this.remoteContig] : 0;
+    return this.remote[this.remoteContig] ?? 0;
   }
 
   private simulate(f: number): void {

@@ -33,6 +33,8 @@ export class NetLink {
     private peer: Peer,
     private rel: DataConnection,
     private fast: DataConnection,
+    /** guest links own their Peer; the host's Peer outlives every link (a guest can come back) */
+    private ownsPeer = true,
   ) {
     const recv = (reliable: boolean) => (data: unknown) => {
       if (!this.closed) this.onMessage(data, reliable);
@@ -58,13 +60,23 @@ export class NetLink {
     if (c.open) c.send(m);
   }
 
+  /** Test hook: what a phone does to a page in the background (channels and signalling dropped). */
+  kill(): void {
+    try {
+      this.peer.disconnect();
+    } catch {
+      /* ignore */
+    }
+    this.close();
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
     try {
       this.rel.close();
       this.fast.close();
-      this.peer.destroy();
+      if (this.ownsPeer) this.peer.destroy();
     } catch {
       /* already gone */
     }
@@ -88,31 +100,62 @@ function waitOpen(c: DataConnection): Promise<void> {
   return c.open ? Promise.resolve() : new Promise((res) => c.once('open', () => res()));
 }
 
-/** Host: register the room code with the signalling server; resolves once a guest is connected. */
-export function hostRoom(code: string, onReady: () => void): { link: Promise<NetLink>; cancel: () => void } {
-  const peer = new Peer(NET.peerPrefix + code, { debug: 0 });
-  let cancelled = false;
-  const link = new Promise<NetLink>((resolve, reject) => {
-    const conns: Record<string, DataConnection> = {};
-    peer.on('open', () => onReady());
+/**
+ * Host: one Peer registered under the room code for the whole online session. Every guest connection
+ * pair (rel + fast, grouped by the guest's attempt key) becomes a new NetLink, so a guest whose
+ * phone dropped the connection can come back into the same room.
+ */
+export class HostRoom {
+  private peer!: Peer;
+  private destroyed = false;
+  private pending = new Map<string, Record<string, DataConnection>>();
+  onReady: () => void = () => undefined;
+  onLink: (l: NetLink) => void = () => undefined;
+  onError: (e: NetError) => void = () => undefined;
+
+  constructor(readonly code: string) {
+    this.open();
+  }
+
+  private open(): void {
+    const peer = new Peer(NET.peerPrefix + this.code, { debug: 0 });
+    this.peer = peer;
+    peer.on('open', () => this.onReady());
     peer.on('error', (e: { type?: string }) => {
-      if (e.type === 'unavailable-id') reject(new NetError('taken'));
-      else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') reject(new NetError('network'));
+      if (this.destroyed) return;
+      if (e.type === 'unavailable-id') this.onError(new NetError('taken'));
+      else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') this.onError(new NetError('network'));
     });
     peer.on('connection', async (c) => {
-      if (conns[c.label]) return c.close(); // the room is full
-      conns[c.label] = c;
+      const key = (c.metadata as { k?: string } | undefined)?.k ?? 'x';
+      const pair = this.pending.get(key) ?? {};
+      this.pending.set(key, pair);
+      pair[c.label] = c;
       await waitOpen(c);
-      if (conns.rel?.open && conns.fast?.open && !cancelled) resolve(new NetLink(peer, conns.rel, conns.fast));
+      if (pair.rel?.open && pair.fast?.open && !this.destroyed) {
+        this.pending.delete(key);
+        this.onLink(new NetLink(peer, pair.rel, pair.fast, false));
+      }
     });
-  });
-  return {
-    link,
-    cancel: () => {
-      cancelled = true;
-      peer.destroy();
-    },
-  };
+  }
+
+  /** Back from the background: make sure the room is still registered with the signalling server. */
+  ensure(): void {
+    if (this.destroyed) return;
+    if (this.peer.destroyed) this.open();
+    else if (this.peer.disconnected) {
+      try {
+        this.peer.reconnect();
+      } catch {
+        /* retried on the next call */
+      }
+    }
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.peer.destroy();
+  }
 }
 
 /** Guest: connect to the host's room. */
@@ -133,8 +176,9 @@ export function joinRoom(code: string): { link: Promise<NetLink>; cancel: () => 
     });
     peer.on('open', async () => {
       const host = NET.peerPrefix + code;
-      const rel = peer.connect(host, { label: 'rel', reliable: true, serialization: 'json' });
-      const fast = peer.connect(host, { label: 'fast', reliable: false, serialization: 'json' });
+      const k = Math.random().toString(36).slice(2);
+      const rel = peer.connect(host, { label: 'rel', reliable: true, serialization: 'json', metadata: { k } });
+      const fast = peer.connect(host, { label: 'fast', reliable: false, serialization: 'json', metadata: { k } });
       await Promise.all([waitOpen(rel), waitOpen(fast)]);
       if (done) return;
       done = true;

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { H, RES, W } from '../core/display';
 import { CHARS } from '../fight/config';
-import { hostRoom, joinRoom, makeRoomCode, NetError, normalizeCode, type NetLink } from '../net/peer';
+import { joinRoom, makeRoomCode, NetError, normalizeCode, type NetLink } from '../net/peer';
 import { online, type LobbyMsg } from '../net/online';
 import { PixelText, ptext } from '../ui/PixelText';
 import NET from '../data/net.json';
@@ -172,15 +172,19 @@ export class OnlineScene extends Phaser.Scene {
 
   private create$(): void {
     online.reset();
-    online.code = makeRoomCode();
+    const code = makeRoomCode();
+    online.code = code;
     online.side = 0;
     this.show('host');
-    const h = hostRoom(online.code, () => this.status?.setText('מחכה לחבר שיצטרף...'));
-    this.cancelConn = h.cancel;
-    h.link.then((l) => this.connected(l)).catch((e: NetError) => {
-      if (e.code === 'taken') return this.create$(); // code already in use: pick another
-      this.show('error', ERRORS[e.code] ?? String(e));
-    });
+    online.onLinkUp = () => this.connected();
+    online.startHost(
+      code,
+      () => this.status?.setText('מחכה לחבר שיצטרף...'),
+      (e: NetError) => {
+        if (e.code === 'taken') return this.create$(); // code already in use: pick another
+        this.show('error', ERRORS[e.code] ?? String(e));
+      },
+    );
   }
 
   private connect(code: string): void {
@@ -194,12 +198,17 @@ export class OnlineScene extends Phaser.Scene {
     this.show('connecting');
     const j = joinRoom(code);
     this.cancelConn = j.cancel;
-    j.link.then((l) => this.connected(l)).catch((e: NetError) => this.show('error', ERRORS[e.code] ?? String(e)));
+    j.link
+      .then((l) => {
+        online.onLinkUp = () => this.connected();
+        online.attach(l);
+      })
+      .catch((e: NetError) => this.show('error', ERRORS[e.code] ?? String(e)));
   }
 
-  private connected(link: NetLink): void {
+  private connected(): void {
     this.cancelConn = undefined;
-    online.attach(link);
+    online.onLinkUp = undefined;
     this.picks = [0, 1];
     this.ready = [false, false];
     this.show('select');

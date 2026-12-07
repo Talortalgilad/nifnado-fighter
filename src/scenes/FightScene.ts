@@ -13,6 +13,7 @@ import { KeyboardInput } from '../ui/KeyboardInput';
 import type { HudScene } from './HudScene';
 import { RollbackSession } from '../net/rollback';
 import { online, type LobbyMsg } from '../net/online';
+import { saveState } from '../net/state';
 import NET from '../data/net.json';
 
 export type FightMode = 'training' | 'versus' | 'bot' | 'online';
@@ -55,6 +56,22 @@ export class FightScene extends Phaser.Scene {
   session: RollbackSession | null = null;
   wantRematch = false;
   private leaving = false;
+  /** online pause: when it started (0 = not paused) — the disconnect timeout counts from here */
+  pausedAt = 0;
+  /** online: end of the 3-2-1 countdown after a pause (0 = none) */
+  resumeAt = 0;
+  /** the other player said his app went to the background */
+  private remoteAway = false;
+  /** this page was in the background during the current pause (it is the one reconnecting) */
+  private selfAway = false;
+  /** the data channels are gone (a new connection is needed) */
+  private linkDown = false;
+  private lastKeepAlive = 0;
+  private lastReconnect = 0;
+  private rejoining = false;
+  private cancelRejoin?: () => void;
+  private rejoinStart = 0;
+  private onVisibility?: () => void;
 
   constructor() {
     super('fight');
@@ -71,6 +88,12 @@ export class FightScene extends Phaser.Scene {
     this.session = null;
     this.wantRematch = false;
     this.leaving = false;
+    this.pausedAt = 0;
+    this.resumeAt = 0;
+    this.remoteAway = false;
+    this.selfAway = false;
+    this.linkDown = false;
+    this.rejoining = false;
     if (this.mode === 'online') this.startOnline();
     this.loop.reset();
     this.effects = new Effects();
@@ -103,6 +126,8 @@ export class FightScene extends Phaser.Scene {
       this.input.keyboard?.on('keydown-R', () => this.sim.resetTraining());
     }
     this.events.once('shutdown', () => {
+      if (this.onVisibility) document.removeEventListener('visibilitychange', this.onVisibility);
+      this.onVisibility = undefined;
       this.input.keyboard?.removeAllListeners();
       this.scene.stop('hud');
     });
@@ -151,14 +176,151 @@ export class FightScene extends Phaser.Scene {
     const s = new RollbackSession(this.sim, online.side, (m, r) => online.link?.send(m, r), () => performance.now(), { game: this.cfg.seed ?? 0 });
     s.onDesync = (f, a, b) => console.warn(`[net] desync frame ${f}`, a.toString(16), b.toString(16));
     this.session = s;
-    online.onNet = (m) => s.onMessage(m);
+    // a page in the background answers nothing (as on a phone, where it is frozen)
+    online.onNet = (m) => {
+      if (!document.hidden) s.onMessage(m);
+    };
     online.onLobby = (m) => this.onLobby(m);
-    online.onClose = () => this.disconnected();
-    (window as unknown as { __net?: unknown }).__net = { session: s, sim: this.sim };
+    online.onClose = () => this.linkLost();
+    online.onLinkUp = () => this.linkUp();
+    this.onVisibility = () => this.visibilityChanged();
+    document.addEventListener('visibilitychange', this.onVisibility);
+    (window as unknown as { __net?: unknown }).__net = { session: s, sim: this.sim, scene: this };
+  }
+
+  // ---------------------------------------------- pause / reconnect / resume
+
+  /** Stop simulating (both screens). Keeps the original start time if already paused. */
+  private pause(): void {
+    if (this.leaving) return;
+    if (!this.pausedAt) this.pausedAt = performance.now();
+    this.resumeAt = 0;
+  }
+
+  private visibilityChanged(): void {
+    if (this.leaving || !this.session) return;
+    if (document.hidden) {
+      online.send({ t: 'away' });
+      this.selfAway = true;
+      this.pause();
+      return;
+    }
+    // back: Phaser's clock restarts too; don't run the time spent away
+    this.loop.reset();
+    if (online.active && !this.linkDown) online.send({ t: 'back' });
+    else this.reconnect(true);
+  }
+
+  private linkLost(): void {
+    if (this.leaving) return;
+    if (online.byeReceived) return this.disconnected(); // he left on purpose: no waiting
+    this.linkDown = true;
+    this.pause();
+    this.reconnect(true);
+  }
+
+  private linkUp(): void {
+    this.linkDown = false;
+    this.rejoining = false;
+    this.cancelRejoin = undefined;
+    if (this.session) this.session.lastRecv = performance.now();
+    if (!document.hidden) online.send({ t: 'back' });
+  }
+
+  /** Guest: connect to the room again. Host: make sure the room is still registered. */
+  private reconnect(now = false): void {
+    const t = performance.now();
+    if (document.hidden || (!now && t - this.lastReconnect < NET.reconnectEveryMs)) return;
+    this.lastReconnect = t;
+    if (online.side === 0) {
+      online.host?.ensure();
+      return;
+    }
+    // an attempt made while the host was gone can hang until its timeout: give up on it and retry
+    if (this.rejoining && t - this.rejoinStart < NET.rejoinAttemptMs) return;
+    this.cancelRejoin?.();
+    this.rejoining = true;
+    this.rejoinStart = t;
+    const j = online.rejoin();
+    this.cancelRejoin = j.cancel;
+    j.link.catch(() => {
+      if (this.cancelRejoin === j.cancel) this.rejoining = false;
+    });
+  }
+
+  /** Host: both are here again: send the current state, both count 3-2-1 and continue from it. */
+  private tryResume(): void {
+    const s = this.session!;
+    const g = ((Math.random() * 0x7fffffff) | 0) + 1;
+    const st = saveState(this.sim);
+    const f = s.frame;
+    s.reset(f, null, g);
+    online.send({ t: 'resume', g, f, st });
+    this.startCountdown();
+  }
+
+  private startCountdown(): void {
+    this.pausedAt = 0;
+    this.selfAway = false;
+    this.resumeAt = performance.now() + NET.resumeCountdownMs;
+  }
+
+  /** One display frame while paused or counting down. Returns true while the fight must not run. */
+  private updatePause(): boolean {
+    const s = this.session!;
+    const now = performance.now();
+    // the other side went quiet (connection dropped, app frozen) → pause
+    if (!this.pausedAt && !this.resumeAt && now - s.lastRecv > NET.pauseAfterMs) this.pause();
+    if (!this.pausedAt && !this.resumeAt) return false;
+
+    if (now - this.lastKeepAlive > NET.keepAliveMs) {
+      this.lastKeepAlive = now;
+      s.keepAlive();
+    }
+    if (this.resumeAt) {
+      if (now >= this.resumeAt) {
+        this.resumeAt = 0;
+        this.loop.reset();
+        s.lastRecv = now;
+        this.hud?.hidePause();
+        return false;
+      }
+      this.hud?.showPause('', String(Math.ceil((this.resumeAt - now) / 1000)), true);
+      return true;
+    }
+
+    const left = NET.disconnectMs - (now - this.pausedAt);
+    if (left <= 0) {
+      this.disconnected();
+      return true;
+    }
+    const stale = now - s.lastRecv > NET.staleLinkMs;
+    if (this.linkDown || (stale && !this.remoteAway)) this.reconnect();
+    const fresh = now - s.lastRecv < NET.pauseAfterMs;
+    if (online.side === 0 && !document.hidden && online.active && !this.linkDown && !this.remoteAway && fresh) {
+      this.tryResume();
+      return true;
+    }
+    const other = this.sim.f[1 - online.side].data.nameHe;
+    const title = this.selfAway ? 'מתחבר מחדש...' : `ממתין ל${other}...`;
+    this.hud?.showPause(title, String(Math.ceil(left / 1000)));
+    return true;
   }
 
   private onLobby(m: LobbyMsg): void {
-    if (m.t === 'rematch') {
+    if (m.t === 'away') {
+      this.remoteAway = true;
+      this.pause();
+    } else if (m.t === 'back') {
+      this.remoteAway = false;
+      if (this.session) this.session.lastRecv = performance.now();
+    } else if (m.t === 'resume') {
+      if (online.side === 1 && this.session) {
+        this.remoteAway = false;
+        this.session.reset(m.f, m.st, m.g);
+        this.startCountdown();
+      }
+    } else if (m.t === 'rematch') {
       if (!this.wantRematch) this.hud?.setOnlineNote('החבר רוצה ריוואנץ\'!');
       this.maybeRestartOnline();
     } else if (m.t === 'start') online.startFight(this, m);
@@ -188,14 +350,15 @@ export class FightScene extends Phaser.Scene {
     const steps = this.loop.advance(delta);
     if (this.session) {
       // online: the local player can use either keyboard layout or the touch controls
-      for (let i = 0; i < steps && !this.leaving; i++) {
+      const paused = this.leaving || this.updatePause();
+      for (let i = 0; i < steps && !paused && !this.leaving; i++) {
         const evs = this.session.tick(this.kb.bits(0) | this.kb.bits(1) | touch);
         for (const ev of evs) this.onEvent(ev);
       }
-      if (!this.leaving && performance.now() - this.session.lastRecv > NET.disconnectMs) this.disconnected();
-      this.effects.update(Math.max(1, steps));
-      this.stage.update(steps);
-      this.render(steps);
+      const run = paused ? 0 : steps;
+      if (!paused) this.effects.update(Math.max(1, steps));
+      this.stage.update(run);
+      this.render(run);
       return;
     }
     for (let i = 0; i < steps; i++) {

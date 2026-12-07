@@ -6,9 +6,15 @@
   "syncAhead": 2,
   "syncSkipEvery": 4,
   "maxInputsPerPacket": 60,
-  "disconnectMs": 5000,
+  "disconnectMs": 60000,
   "connectTimeoutMs": 15000,
   "peerPrefix": "nifnado-fighter-",
   "roomCodeLength": 5,
-  "roomCodeAlphabet": "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+  "roomCodeAlphabet": "ABCDEFGHJKMNPQRSTUVWXYZ23456789",
+  "pauseAfterMs": 1500,
+  "keepAliveMs": 500,
+  "staleLinkMs": 6000,
+  "reconnectEveryMs": 2000,
+  "resumeCountdownMs": 3000,
+  "rejoinAttemptMs": 4000
 }
