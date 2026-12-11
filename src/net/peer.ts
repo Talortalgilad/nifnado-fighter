@@ -9,7 +9,7 @@ import NET from '../data/net.json';
  * Test hook: ?netsim=LATENCY,LOSS adds LATENCY ms (one way, ±15% jitter) to everything sent and drops
  * LOSS % of the fast packets.
  */
-export type NetErrorCode = 'not-found' | 'timeout' | 'network' | 'taken' | 'closed';
+export type NetErrorCode = 'not-found' | 'timeout' | 'network' | 'taken' | 'closed' | 'ice';
 
 export class NetError extends Error {
   constructor(readonly code: NetErrorCode, msg?: string) {
@@ -96,6 +96,39 @@ export function normalizeCode(s: string): string {
   return s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+/**
+ * ICE servers for WebRTC. A direct connection (STUN) is blocked on many mobile networks (CGNAT), so a
+ * TURN relay is needed there: /api/turn (a Vercel function) hands out Metered TURN credentials. If it
+ * isn't configured or doesn't answer, STUN only. (PeerJS's own default TURN servers no longer exist.)
+ */
+const STUN: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+let ice: { at: number; p: Promise<RTCIceServer[]> } | null = null;
+/** whether the last /api/turn answer included a TURN relay (for the error message) */
+export let turnAvailable = false;
+
+export function iceServers(): Promise<RTCIceServer[]> {
+  if (ice && Date.now() - ice.at < 10 * 60 * 1000) return ice.p;
+  const p = (async () => {
+    try {
+      const r = await fetch('/api/turn', { signal: AbortSignal.timeout(NET.iceFetchTimeoutMs) });
+      const j = (await r.json()) as { iceServers?: RTCIceServer[]; turn?: boolean };
+      if (!Array.isArray(j.iceServers) || !j.iceServers.length) throw new Error('bad answer');
+      turnAvailable = !!j.turn;
+      return j.iceServers;
+    } catch {
+      turnAvailable = false;
+      ice = null; // try again next time
+      return STUN;
+    }
+  })();
+  ice = { at: Date.now(), p };
+  return p;
+}
+
+function peerOptions(servers: RTCIceServer[]) {
+  return { debug: 0, config: { iceServers: servers, sdpSemantics: 'unified-plan' } };
+}
+
 function waitOpen(c: DataConnection): Promise<void> {
   return c.open ? Promise.resolve() : new Promise((res) => c.once('open', () => res()));
 }
@@ -106,7 +139,8 @@ function waitOpen(c: DataConnection): Promise<void> {
  * phone dropped the connection can come back into the same room.
  */
 export class HostRoom {
-  private peer!: Peer;
+  private peer: Peer | null = null;
+  private opening = false;
   private destroyed = false;
   private pending = new Map<string, Record<string, DataConnection>>();
   onReady: () => void = () => undefined;
@@ -114,11 +148,16 @@ export class HostRoom {
   onError: (e: NetError) => void = () => undefined;
 
   constructor(readonly code: string) {
-    this.open();
+    void this.open();
   }
 
-  private open(): void {
-    const peer = new Peer(NET.peerPrefix + this.code, { debug: 0 });
+  private async open(): Promise<void> {
+    if (this.opening) return;
+    this.opening = true;
+    const servers = await iceServers();
+    this.opening = false;
+    if (this.destroyed) return;
+    const peer = new Peer(NET.peerPrefix + this.code, peerOptions(servers));
     this.peer = peer;
     peer.on('open', () => this.onReady());
     peer.on('error', (e: { type?: string }) => {
@@ -141,8 +180,8 @@ export class HostRoom {
 
   /** Back from the background: make sure the room is still registered with the signalling server. */
   ensure(): void {
-    if (this.destroyed) return;
-    if (this.peer.destroyed) this.open();
+    if (this.destroyed || !this.peer) return;
+    if (this.peer.destroyed) void this.open();
     else if (this.peer.disconnected) {
       try {
         this.peer.reconnect();
@@ -154,43 +193,58 @@ export class HostRoom {
 
   destroy(): void {
     this.destroyed = true;
-    this.peer.destroy();
+    this.peer?.destroy();
   }
 }
 
 /** Guest: connect to the host's room. */
 export function joinRoom(code: string): { link: Promise<NetLink>; cancel: () => void } {
-  const peer = new Peer({ debug: 0 });
+  let peer: Peer | null = null;
   let done = false;
   const link = new Promise<NetLink>((resolve, reject) => {
     const fail = (e: NetError) => {
       if (done) return;
       done = true;
-      peer.destroy();
+      peer?.destroy();
       reject(e);
     };
     const timer = setTimeout(() => fail(new NetError('timeout')), NET.connectTimeoutMs);
-    peer.on('error', (e: { type?: string }) => {
-      if (e.type === 'peer-unavailable') fail(new NetError('not-found'));
-      else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'webrtc') fail(new NetError('network'));
-    });
-    peer.on('open', async () => {
-      const host = NET.peerPrefix + code;
-      const k = Math.random().toString(36).slice(2);
-      const rel = peer.connect(host, { label: 'rel', reliable: true, serialization: 'json', metadata: { k } });
-      const fast = peer.connect(host, { label: 'fast', reliable: false, serialization: 'json', metadata: { k } });
-      await Promise.all([waitOpen(rel), waitOpen(fast)]);
+    void iceServers().then((servers) => {
       if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve(new NetLink(peer, rel, fast));
+      const p = new Peer(peerOptions(servers));
+      peer = p;
+      p.on('error', (e: { type?: string }) => {
+        if (e.type === 'peer-unavailable') fail(new NetError('not-found'));
+        else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') fail(new NetError('network'));
+        else if (e.type === 'webrtc') fail(new NetError('ice'));
+      });
+      p.on('open', async () => {
+        const host = NET.peerPrefix + code;
+        const k = Math.random().toString(36).slice(2);
+        const rel = p.connect(host, { label: 'rel', reliable: true, serialization: 'json', metadata: { k } });
+        const fast = p.connect(host, { label: 'fast', reliable: false, serialization: 'json', metadata: { k } });
+        // no route between the two devices (direct blocked and no relay): fail now, not at the timeout
+        for (const c of [rel, fast]) {
+          c.on('iceStateChanged', (st: RTCIceConnectionState) => {
+            if (st === 'failed') fail(new NetError('ice'));
+          });
+          c.on('error', (e: { type?: string }) => {
+            if (e.type === 'negotiation-failed') fail(new NetError('ice'));
+          });
+        }
+        await Promise.all([waitOpen(rel), waitOpen(fast)]);
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(new NetLink(p, rel, fast));
+      });
     });
   });
   return {
     link,
     cancel: () => {
       done = true;
-      peer.destroy();
+      peer?.destroy();
     },
   };
 }

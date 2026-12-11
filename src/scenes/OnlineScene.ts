@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { H, RES, W } from '../core/display';
 import { CHARS } from '../fight/config';
-import { joinRoom, makeRoomCode, NetError, normalizeCode, type NetLink } from '../net/peer';
+import { iceServers, joinRoom, makeRoomCode, NetError, normalizeCode, turnAvailable, type NetLink } from '../net/peer';
 import { online, type LobbyMsg } from '../net/online';
 import { PixelText, ptext } from '../ui/PixelText';
 import NET from '../data/net.json';
@@ -13,9 +13,17 @@ type View = 'menu' | 'host' | 'join' | 'connecting' | 'select' | 'error';
 const ERRORS: Record<string, string> = {
   'not-found': 'החדר לא נמצא. בדקו את הקוד, ושהחבר עדיין מחכה בחדר',
   timeout: 'החיבור נכשל: ייתכן שהרשת חוסמת חיבור ישיר בין מכשירים.\nנסו Wi-Fi אחר או חבילת גלישה אחרת',
+  ice: 'החיבור נכשל: הרשת חוסמת חיבור ישיר בין המכשירים\n(קורה הרבה בסלולר). נסו ששניכם על Wi-Fi',
+  'ice-relay': 'החיבור נכשל גם דרך שרת הממסר.\nבדקו את האינטרנט ונסו שוב',
   network: 'אין חיבור לשרת החיבורים. בדקו את האינטרנט ונסו שוב',
   closed: 'השחקן השני התנתק',
 };
+
+/** With a TURN relay a failed connection isn't the mobile network's fault: say so. */
+function errorText(code: string): string {
+  if ((code === 'ice' || code === 'timeout') && turnAvailable) return ERRORS['ice-relay'];
+  return ERRORS[code] ?? code;
+}
 
 /**
  * Online 1v1 lobby: create a room (code + WhatsApp share) or join one, then both players pick a
@@ -43,6 +51,7 @@ export class OnlineScene extends Phaser.Scene {
   private pendingError?: string;
 
   create(): void {
+    void iceServers(); // fetch the relay settings while the player is still in the menu
     this.cameras.main.setZoom(RES).centerOn(W / 2, H / 2);
     const g = this.add.graphics();
     g.fillGradientStyle(0x0f1a38, 0x0f1a38, 0x3c1f5a, 0x3c1f5a, 1).fillRect(0, 0, W, H);
@@ -52,7 +61,7 @@ export class OnlineScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.cleanup());
     this.input.keyboard?.on('keydown-ESC', () => this.back());
 
-    if (this.pendingError) this.show('error', ERRORS[this.pendingError] ?? this.pendingError);
+    if (this.pendingError) this.show('error', errorText(this.pendingError));
     else if (online.active) {
       this.picks = [0, 1];
       this.ready = [false, false];
@@ -182,7 +191,7 @@ export class OnlineScene extends Phaser.Scene {
       () => this.status?.setText('מחכה לחבר שיצטרף...'),
       (e: NetError) => {
         if (e.code === 'taken') return this.create$(); // code already in use: pick another
-        this.show('error', ERRORS[e.code] ?? String(e));
+        this.show('error', errorText(e.code));
       },
     );
   }
@@ -203,7 +212,7 @@ export class OnlineScene extends Phaser.Scene {
         online.onLinkUp = () => this.connected();
         online.attach(l);
       })
-      .catch((e: NetError) => this.show('error', ERRORS[e.code] ?? String(e)));
+      .catch((e: NetError) => this.show('error', errorText(e.code)));
   }
 
   private connected(): void {

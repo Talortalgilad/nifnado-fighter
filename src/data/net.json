@@ -16,5 +16,6 @@
   "staleLinkMs": 6000,
   "reconnectEveryMs": 2000,
   "resumeCountdownMs": 3000,
-  "rejoinAttemptMs": 4000
+  "rejoinAttemptMs": 4000,
+  "iceFetchTimeoutMs": 3000
 }
